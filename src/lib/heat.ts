@@ -2,7 +2,7 @@ import { gaussianBlurKDE } from '../dsa/GaussianKDE';
 import { AggregateEvent, HeatmapLayer, PlayerData } from '../types';
 
 export const GRID_SIZE = 128;
-const KDE_RES = 256;
+const KDE_RES = 512;
 
 /** Sum multiple sparse [cellIndex, count] arrays into a dense 128x128 Float32Array. */
 export function sumGrids(grids: [number, number][][]): Float32Array {
@@ -111,15 +111,9 @@ export function buildMatchGrid(
   return out;
 }
 
-const HEAT_LUT = (() => {
-  const stops: [number, number, number, number][] = [
-    [0.0, 15, 23, 42],
-    [0.16, 59, 130, 246],
-    [0.4, 16, 185, 129],
-    [0.64, 234, 179, 8],
-    [0.84, 239, 68, 68],
-    [1.0, 236, 72, 153],
-  ];
+type ColorStop = [number, number, number, number];
+
+function buildLutFromStops(stops: ColorStop[]): Uint8ClampedArray {
   const lut = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {
     const t = i / 255;
@@ -137,16 +131,83 @@ const HEAT_LUT = (() => {
     lut[i * 4 + 0] = Math.round(s0[1] + f * (s1[1] - s0[1]));
     lut[i * 4 + 1] = Math.round(s0[2] + f * (s1[2] - s0[2]));
     lut[i * 4 + 2] = Math.round(s0[3] + f * (s1[3] - s0[3]));
-    lut[i * 4 + 3] = i <= 2 ? 0 : Math.min(255, Math.round(Math.pow(t, 0.65) * 245));
+    lut[i * 4 + 3] = i <= 2 ? 0 : Math.min(255, Math.round(Math.pow(t, 0.62) * 245));
   }
   return lut;
-})();
+}
+
+const LAYER_STOPS: Record<Exclude<HeatmapLayer, 'off'>, { stops: ColorStop[]; css: string }> = {
+  traffic: {
+    stops: [
+      [0.0, 10, 18, 36],
+      [0.2, 0, 145, 234],
+      [0.48, 0, 229, 255],
+      [0.76, 160, 255, 60],
+      [1.0, 210, 255, 0],
+    ],
+    css: 'linear-gradient(90deg, #0a1224, #0091ea, #00e5ff, #a0ff3c, #d2ff00)',
+  },
+  kill: {
+    stops: [
+      [0.0, 24, 10, 16],
+      [0.22, 183, 28, 28],
+      [0.52, 255, 109, 0],
+      [0.8, 255, 23, 68],
+      [1.0, 255, 138, 178],
+    ],
+    css: 'linear-gradient(90deg, #180a10, #b71c1c, #ff6d00, #ff1744, #ff8ab2)',
+  },
+  death: {
+    stops: [
+      [0.0, 22, 12, 8],
+      [0.25, 191, 54, 12],
+      [0.58, 255, 109, 0],
+      [0.85, 255, 171, 64],
+      [1.0, 255, 229, 127],
+    ],
+    css: 'linear-gradient(90deg, #160c08, #bf360c, #ff6d00, #ffab40, #ffe57f)',
+  },
+  storm: {
+    stops: [
+      [0.0, 16, 8, 28],
+      [0.24, 98, 0, 234],
+      [0.56, 213, 0, 249],
+      [0.84, 224, 64, 251],
+      [1.0, 248, 187, 208],
+    ],
+    css: 'linear-gradient(90deg, #10081c, #6200ea, #d500f9, #e040fb, #f8bbd0)',
+  },
+  loot: {
+    stops: [
+      [0.0, 6, 24, 18],
+      [0.24, 0, 150, 136],
+      [0.56, 0, 230, 118],
+      [0.84, 105, 240, 174],
+      [1.0, 255, 234, 0],
+    ],
+    css: 'linear-gradient(90deg, #061812, #009688, #00e676, #69f0ae, #ffea00)',
+  },
+};
+
+const HEAT_LUTS: Record<Exclude<HeatmapLayer, 'off'>, Uint8ClampedArray> = {
+  traffic: buildLutFromStops(LAYER_STOPS.traffic.stops),
+  kill: buildLutFromStops(LAYER_STOPS.kill.stops),
+  death: buildLutFromStops(LAYER_STOPS.death.stops),
+  storm: buildLutFromStops(LAYER_STOPS.storm.stops),
+  loot: buildLutFromStops(LAYER_STOPS.loot.stops),
+};
+
+export function getHeatmapGradientCss(layer: HeatmapLayer): string {
+  if (layer === 'off') return LAYER_STOPS.traffic.css;
+  return LAYER_STOPS[layer].css;
+}
 
 export function renderHeatmapCanvas(
   grid: Float32Array,
   aspectRatio: number,
   radiusPx: number,
-  opacity: number
+  opacity: number,
+  layer: HeatmapLayer = 'traffic'
 ): HTMLCanvasElement {
   const w = KDE_RES;
   const h = Math.max(1, Math.round(KDE_RES / (aspectRatio || 1)));
@@ -170,7 +231,7 @@ export function renderHeatmapCanvas(
   }
   if (!hasData) return off;
 
-  const sigma = Math.max(1.2, radiusPx * 0.24);
+  const sigma = Math.max(2.0, radiusPx * 0.48);
   const smoothed = gaussianBlurKDE(kdeInput, w, h, sigma);
 
   const nonZero: number[] = [];
@@ -188,6 +249,7 @@ export function renderHeatmapCanvas(
   const imgData = ctx.createImageData(w, h);
   const px = imgData.data;
   const clampOpacity = Math.max(0, Math.min(1, opacity));
+  const lut = HEAT_LUTS[layer === 'off' ? 'traffic' : layer];
 
   for (let i = 0; i < smoothed.length; i++) {
     const val = smoothed[i];
@@ -195,10 +257,10 @@ export function renderHeatmapCanvas(
     const norm = Math.min(val / p98, 1.0);
     const lutIdx = Math.min(255, Math.floor(norm * 255)) * 4;
     const pIdx = i * 4;
-    px[pIdx + 0] = HEAT_LUT[lutIdx + 0];
-    px[pIdx + 1] = HEAT_LUT[lutIdx + 1];
-    px[pIdx + 2] = HEAT_LUT[lutIdx + 2];
-    px[pIdx + 3] = Math.round(HEAT_LUT[lutIdx + 3] * clampOpacity);
+    px[pIdx + 0] = lut[lutIdx + 0];
+    px[pIdx + 1] = lut[lutIdx + 1];
+    px[pIdx + 2] = lut[lutIdx + 2];
+    px[pIdx + 3] = Math.round(lut[lutIdx + 3] * clampOpacity);
   }
 
   ctx.putImageData(imgData, 0, 0);

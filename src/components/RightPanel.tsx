@@ -827,27 +827,45 @@ export function RightPanel({
                       <span>Kill &amp; Storm Feed</span>
                       <span className="mono">{activeFeedCount}</span>
                     </div>
-                    <div style={{ maxHeight: 210, overflowY: 'auto' }}>
-                      {timelineEvents.list.slice(0, activeFeedCount).map((e, idx) => (
-                        <div
-                          key={`${e.uid}-${e.t}-${idx}`}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            padding: '3px 2px',
-                            fontSize: 10.5,
-                            color: 'var(--text-secondary)',
-                          }}
-                        >
-                          <span className="mono" style={{ color: 'var(--text-muted)' }}>
-                            {fmtTime(e.t)}
-                          </span>
-                          <span>{EVENT_LABELS[e.code]}</span>
-                          <span className="mono" style={{ color: e.bot ? '#FFA726' : '#00E5FF' }}>
-                            {e.bot ? `B:${e.uid}` : e.uid.slice(0, 6)}
-                          </span>
-                        </div>
-                      ))}
+                    <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+                      {timelineEvents.list.map((e, idx) => {
+                        const isReached = e.t <= state.playback.t;
+                        return (
+                          <button
+                            key={`${e.uid}-${e.t}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              dispatch({
+                                type: 'SET_PLAYBACK',
+                                playback: { t: e.t, playing: false },
+                              });
+                              dispatch({ type: 'SELECT_PLAYER', uid: e.uid });
+                            }}
+                            title={`Jump playback to ${fmtTime(e.t)} and focus ${e.bot ? `Bot ${e.uid}` : e.uid.slice(0, 8)}`}
+                            style={{
+                              width: '100%',
+                              background: 'transparent',
+                              border: 'none',
+                              borderRadius: 4,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              padding: '4px 4px',
+                              fontSize: 10.5,
+                              opacity: isReached ? 1 : 0.42,
+                              color: isReached ? 'var(--text-primary)' : 'var(--text-secondary)',
+                              textAlign: 'left',
+                            }}
+                          >
+                            <span className="mono" style={{ color: isReached ? 'var(--accent-volt)' : 'var(--text-muted)' }}>
+                              {fmtTime(e.t)}
+                            </span>
+                            <span>{EVENT_LABELS[e.code]}</span>
+                            <span className="mono" style={{ color: e.bot ? '#FFA726' : '#00E5FF' }}>
+                              {e.bot ? `B:${e.uid}` : e.uid.slice(0, 6)}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </>

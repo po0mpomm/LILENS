@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { clampPan, fitMapToViewport, screenToUv, uvToScreen, uvToWorld, uvWorldDistance } from '../src/lib/mapping';
 import { getPlayerDeathTime, positionAtTime } from '../src/lib/interp';
-import { buildExploreGridFromEvents, buildMatchGrid, GRID_SIZE, sumGrids, sumTimedTrafficGrids, uvToGridIndex } from '../src/lib/heat';
+import {
+  buildExploreGridFromEvents,
+  buildMatchGrid,
+  getHeatmapGradientCss,
+  GRID_SIZE,
+  sumGrids,
+  sumTimedTrafficGrids,
+  uvToGridIndex,
+} from '../src/lib/heat';
 import { parseStateFromQuery, serializeStateToQuery } from '../src/lib/url';
 import { THEME } from '../src/lib/theme';
 import { PackedHilbertRTree } from '../src/dsa/SpatialIndex';
@@ -47,9 +55,18 @@ describe('mapping.ts (dynamic MapInfo)', () => {
     expect(THEME.deathMarker.fillColor).not.toBe(THEME.killMarker.color);
   });
 
-  it('preserves non-square aspect ratio dynamically', () => {
+  it('preserves non-square aspect ratio and safe panel insets dynamically', () => {
     const fit = fitMapToViewport(1000, 1000, 2048, 2046);
     expect(fit.drawnW / fit.drawnH).toBeCloseTo(2048 / 2046, 5);
+
+    const insetFit = fitMapToViewport(1280, 800, 2048, 2048, { left: 302, right: 326 });
+    expect(insetFit.baseX).toBeGreaterThanOrEqual(302);
+    expect(insetFit.baseX + insetFit.drawnW).toBeLessThanOrEqual(1280 - 326 + 1e-6);
+
+    // Distinct semantic heatmap gradients per layer
+    const layers = ['traffic', 'kill', 'death', 'storm', 'loot'] as const;
+    const gradients = new Set(layers.map((l) => getHeatmapGradientCss(l)));
+    expect(gradients.size).toBe(5);
   });
 });
 

@@ -12,23 +12,32 @@ export const ISO_COS = Math.cos(ISO_ANGLE);
 export const ISO_SIN = Math.sin(ISO_ANGLE);
 export const ISO_TILT = 0.58;
 
+export interface ViewportInsets {
+  left?: number;
+  right?: number;
+  top?: number;
+  bottom?: number;
+}
+
 /**
- * Full-bleed viewport fit: maximizes the minimap inside the spatial canvas
- * leaving clean breathing margins for floating glass islands.
+ * Full-bleed viewport fit: maximizes the minimap inside the unobstructed safe region
+ * between open floating glass islands.
  */
 export function fitMapToViewport(
   canvasW: number,
   canvasH: number,
   mapW: number,
-  mapH: number
+  mapH: number,
+  insets?: ViewportInsets
 ): ViewportFit {
   if (canvasW <= 0 || canvasH <= 0 || mapW <= 0 || mapH <= 0) {
     return { baseX: 0, baseY: 0, drawnW: 0, drawnH: 0 };
   }
-  const padX = 28;
-  const padTop = 76;
-  const padBottom = 84;
-  const availW = Math.max(1, canvasW - padX * 2);
+  const padLeft = insets?.left ?? 28;
+  const padRight = insets?.right ?? 28;
+  const padTop = insets?.top ?? 76;
+  const padBottom = insets?.bottom ?? 84;
+  const availW = Math.max(1, canvasW - padLeft - padRight);
   const availH = Math.max(1, canvasH - padTop - padBottom);
   const aspect = mapW / mapH;
 
@@ -39,7 +48,7 @@ export function fitMapToViewport(
     drawnW = drawnH * aspect;
   }
   return {
-    baseX: (canvasW - drawnW) / 2,
+    baseX: padLeft + (availW - drawnW) / 2,
     baseY: padTop + (availH - drawnH) / 2,
     drawnW,
     drawnH,

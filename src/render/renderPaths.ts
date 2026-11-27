@@ -43,7 +43,8 @@ function strokePath(
   color: string,
   lineWidth: number,
   alpha: number,
-  withGlow: boolean
+  withGlow: boolean,
+  drawDirection = true
 ): void {
   if (pts.length < 2) return;
   ctx.save();
@@ -69,6 +70,42 @@ function strokePath(
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
   ctx.stroke();
+
+  if (drawDirection && alpha >= 0.3) {
+    // Spawn origin ring
+    ctx.fillStyle = '#05070d';
+    ctx.beginPath();
+    ctx.arc(pts[0][0], pts[0][1], Math.max(2.2, lineWidth * 1.15), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Directional chevrons every ~92px along path
+    let accum = 42;
+    let count = 0;
+    const chevSize = Math.max(3.6, lineWidth * 1.85);
+    ctx.lineWidth = Math.max(1.2, lineWidth * 0.75);
+    for (let i = 1; i < pts.length && count < 10; i++) {
+      const dx = pts[i][0] - pts[i - 1][0];
+      const dy = pts[i][1] - pts[i - 1][1];
+      const segLen = Math.hypot(dx, dy);
+      if (segLen < 1e-3) continue;
+      accum += segLen;
+      if (accum >= 92) {
+        accum = 0;
+        count++;
+        const mx = (pts[i - 1][0] + pts[i][0]) * 0.5;
+        const my = (pts[i - 1][1] + pts[i][1]) * 0.5;
+        const ang = Math.atan2(dy, dx);
+        ctx.beginPath();
+        ctx.moveTo(mx - Math.cos(ang - 0.55) * chevSize, my - Math.sin(ang - 0.55) * chevSize);
+        ctx.lineTo(mx, my);
+        ctx.lineTo(mx - Math.cos(ang + 0.55) * chevSize, my - Math.sin(ang + 0.55) * chevSize);
+        ctx.stroke();
+      }
+    }
+  }
+
   ctx.restore();
 }
 

@@ -4,6 +4,7 @@ import { PackedHilbertRTree } from '../dsa/SpatialIndex';
 import {
   buildExploreGridFromEvents,
   buildMatchGrid,
+  getHeatmapGradientCss,
   renderHeatmapCanvas,
   sumGrids,
   sumTimedTrafficGrids,
@@ -28,11 +29,14 @@ import {
   AggregateEvent,
   HeatmapData,
   HitMarker,
+  HitPlayer,
   MapInfo,
   MatchData,
   PlayerData,
   ZoneRect,
 } from '../types';
+
+const SECTOR_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
 function fmtTime(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -59,9 +63,10 @@ function chooseNiceScaleUnits(pxPerUnit: number): { units: number; px: number } 
 }
 
 interface HoverInfo {
-  kind: 'single' | 'cluster';
+  kind: 'single' | 'cluster' | 'player';
   marker?: HitMarker;
   cluster?: ClusteredGroup;
+  player?: HitPlayer;
   clientX: number;
   clientY: number;
 }
@@ -95,6 +100,7 @@ export function CanvasView({
   const containerRef = useRef<HTMLDivElement>(null);
   const matchSpatialRef = useRef(new MarkerSpatialIndex());
   const clustersRef = useRef<ClusteredGroup[]>([]);
+  const playerDotsRef = useRef<HitPlayer[]>([]);
   const flyRafRef = useRef<number | null>(null);
   const visibleCountRef = useRef<number>(0);
 
@@ -167,8 +173,12 @@ export function CanvasView({
   const fit = useMemo(() => {
     const mw = mapInfo?.w ?? 2048;
     const mh = mapInfo?.h ?? 2048;
-    return fitMapToViewport(size.w, size.h, mw, mh);
-  }, [size.w, size.h, mapInfo?.w, mapInfo?.h]);
+    const desktop = size.w >= 768;
+    const narrow = size.w <= 1220;
+    const leftPad = desktop && state.leftOpen ? (narrow ? 268 : 302) : 24;
+    const rightPad = desktop && state.rightOpen ? (narrow ? 292 : 326) : 24;
+    return fitMapToViewport(size.w, size.h, mw, mh, { left: leftPad, right: rightPad });
+  }, [size.w, size.h, mapInfo?.w, mapInfo?.h, state.leftOpen, state.rightOpen]);
 
   const viewRef = useRef(state.view);
   viewRef.current = state.view;
@@ -206,7 +216,7 @@ export function CanvasView({
     if (!mapInfo || state.view.zoom <= 1.35) return null;
     const w = 104;
     const h = Math.round(w * (mapInfo.h / mapInfo.w));
-    const rightOffset = state.rightOpen ? 330 : 18;
+    const rightOffset = state.rightOpen ? (size.w <= 1220 ? 296 : 330) : 18;
     return {
       x: Math.max(16, size.w - rightOffset - w - 50),
       y: Math.max(76, size.h - h - 90),
@@ -291,7 +301,8 @@ export function CanvasView({
       grid,
       mapInfo.w / mapInfo.h,
       state.heatmapOpts.radius,
-      state.heatmapOpts.opacity
+      state.heatmapOpts.opacity,
+      state.heatmap
     );
   }, [
     state.heatmap,
@@ -413,7 +424,7 @@ export function CanvasView({
         setIsEmptyExplore(false);
       }
 
-      renderDots(
+      playerDotsRef.current = renderDots(
         ctx,
         activeMatch.players,
         state.playback.t,
@@ -428,6 +439,7 @@ export function CanvasView({
         state.projection
       );
     } else {
+      playerDotsRef.current = [];
       if (state.exploreShowPaths && samplePlayers.length > 0) {
         renderPaths(
           ctx,
@@ -597,12 +609,14 @@ export function CanvasView({
       ctx.drawImage(mapImg, pipRect.x, pipRect.y, pipRect.w, pipRect.h);
       ctx.globalAlpha = 1;
 
-      const tl = screenToUv(0, 0, fit, zoom, panX, panY, state.projection);
-      const br = screenToUv(size.w, size.h, fit, zoom, panX, panY, state.projection);
-      const u0 = Math.max(0, Math.min(tl.u, br.u));
-      const u1 = Math.min(1, Math.max(tl.u, br.u));
-      const v0 = Math.max(0, Math.min(tl.v, br.v));
-      const v1 = Math.min(1, Math.max(tl.v, br.v));
+      const c1 = screenToUv(0, 0, fit, zoom, panX, panY, state.projection);
+      const c2 = screenToUv(size.w, 0, fit, zoom, panX, panY, state.projection);
+      const c3 = screenToUv(0, size.h, fit, zoom, panX, panY, state.projection);
+      const c4 = screenToUv(size.w, size.h, fit, zoom, panX, panY, state.projection);
+      const u0 = Math.max(0, Math.min(c1.u, c2.u, c3.u, c4.u));
+      const u1 = Math.min(1, Math.max(c1.u, c2.u, c3.u, c4.u));
+      const v0 = Math.max(0, Math.min(c1.v, c2.v, c3.v, c4.v));
+      const v1 = Math.min(1, Math.max(c1.v, c2.v, c3.v, c4.v));
       const topFrac = 1 - v1;
       const botFrac = 1 - v0;
       const rx = pipRect.x + u0 * pipRect.w;
@@ -679,8 +693,9 @@ export function CanvasView({
     const u = Math.max(0, Math.min(1, (mx - pipRect.x) / pipRect.w));
     const v = Math.max(0, Math.min(1, 1 - (my - pipRect.y) / pipRect.h));
     const zoom = state.view.zoom;
-    const rawPanX = size.w / 2 - fit.baseX - u * fit.drawnW * zoom;
-    const rawPanY = size.h / 2 - fit.baseY - (1 - v) * fit.drawnH * zoom;
+    const atZeroPan = uvToScreen(u, v, fit, zoom, 0, 0, state.projection);
+    const rawPanX = size.w / 2 - atZeroPan.sx;
+    const rawPanY = size.h / 2 - atZeroPan.sy;
     const clamped = clampPan(rawPanX, rawPanY, zoom, fit, size.w, size.h);
     dispatch({ type: 'SET_VIEW', view: { panX: clamped.panX, panY: clamped.panY } });
   };
@@ -809,9 +824,18 @@ export function CanvasView({
     if (state.mode === 'explore' && clustersRef.current.length > 0) {
       for (let i = clustersRef.current.length - 1; i >= 0; i--) {
         const cl = clustersRef.current[i];
-        const r = Math.min(20, 9.5 + Math.log2(cl.count) * 2.2) + 4;
-        if (Math.hypot(cl.sx - mx, cl.sy - my) <= r) {
+        if (Math.abs(cl.sx - mx) <= 24 && Math.abs(cl.sy - my) <= 13) {
           setHovered({ kind: 'cluster', cluster: cl, clientX: e.clientX, clientY: e.clientY });
+          return;
+        }
+      }
+    }
+
+    if (state.mode === 'match' && playerDotsRef.current.length > 0) {
+      for (let i = playerDotsRef.current.length - 1; i >= 0; i--) {
+        const pd = playerDotsRef.current[i];
+        if (Math.hypot(pd.sx - mx, pd.sy - my) <= 11) {
+          setHovered({ kind: 'player', player: pd, clientX: e.clientX, clientY: e.clientY });
           return;
         }
       }
@@ -880,6 +904,11 @@ export function CanvasView({
       return;
     }
 
+    if (state.mode === 'match' && hovered?.kind === 'player' && hovered.player) {
+      dispatch({ type: 'SELECT_PLAYER', uid: hovered.player.uid });
+      return;
+    }
+
     if (state.mode === 'explore' && hovered?.kind === 'single' && hovered.marker?.matchId) {
       const m = hovered.marker;
       setHovered(null);
@@ -902,6 +931,12 @@ export function CanvasView({
   };
 
   const worldCoord = cursorUv && mapInfo ? uvToWorld(cursorUv.u, cursorUv.v, mapInfo) : null;
+  const cursorSector = cursorUv
+    ? `${SECTOR_COLS[Math.min(7, Math.max(0, Math.floor(cursorUv.u * 8)))]}${Math.min(
+        8,
+        Math.max(1, Math.floor((1 - cursorUv.v) * 8) + 1)
+      )}`
+    : null;
   const scaleBar =
     mapInfo && fit.drawnW > 0
       ? chooseNiceScaleUnits((fit.drawnW * state.view.zoom) / mapInfo.scale)
@@ -951,14 +986,20 @@ export function CanvasView({
         {state.heatmap !== 'off' && (
           <div className="legend-pill glass-island">
             <span>Low</span>
-            <div className="heat-gradient-bar" />
+            <div
+              className="heat-gradient-bar"
+              style={{ background: getHeatmapGradientCss(state.heatmap) }}
+            />
             <span>High</span>
           </div>
         )}
 
-        {cursorUv && worldCoord && (
+        {cursorUv && worldCoord && cursorSector && (
           <div className="legend-pill glass-island mono">
-            ({worldCoord.x.toFixed(0)}, {worldCoord.z.toFixed(0)})
+            <span style={{ color: 'var(--accent-volt)', fontWeight: 700 }}>{cursorSector}</span>
+            <span>
+              ({worldCoord.x.toFixed(0)}, {worldCoord.z.toFixed(0)})
+            </span>
           </div>
         )}
       </div>
@@ -1045,6 +1086,32 @@ export function CanvasView({
               </div>
               <div style={{ fontSize: 10, color: 'var(--accent-primary)', marginTop: 4 }}>
                 Click to zoom &amp; unpack
+              </div>
+            </>
+          ) : hovered.kind === 'player' && hovered.player ? (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 4 }}>
+                <span style={{ color: hovered.player.isBot ? '#FFA726' : '#00E5FF' }}>
+                  {hovered.player.isBot
+                    ? `Bot ${hovered.player.uid}`
+                    : `Human ${hovered.player.uid.slice(0, 8)}`}
+                </span>
+                <span className="badge-pill" style={{ color: hovered.player.isDead ? '#ff6b81' : '#69f0ae' }}>
+                  {hovered.player.isDead ? 'KIA' : 'LIVE'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
+                <span>Kills (so far)</span>
+                <span className="mono">{hovered.player.kills}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
+                <span>{hovered.player.isDead ? 'Eliminated' : 'Match Time'}</span>
+                <span className="mono">
+                  {fmtTime(hovered.player.isDead ? hovered.player.deathT : hovered.player.currentT)}
+                </span>
+              </div>
+              <div style={{ fontSize: 10, color: 'var(--accent-volt)', marginTop: 4 }}>
+                Click to focus / isolate trail
               </div>
             </>
           ) : hovered.marker ? (

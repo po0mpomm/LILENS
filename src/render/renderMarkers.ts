@@ -139,7 +139,6 @@ function drawClusterBadge(
   item: ClusteredGroup,
   projection: ProjectionMode
 ): { drawSx: number; drawSy: number } {
-  const r = Math.min(20, 9.5 + Math.log2(item.count) * 2.2);
   const color =
     item.dominant === 'S'
       ? '#E040FB'
@@ -148,35 +147,48 @@ function drawClusterBadge(
         : item.dominant === 'D'
           ? '#FF6D00'
           : '#69F0AE';
+  const domCode: EventCode =
+    item.dominant === 'S' ? 'S' : item.dominant === 'K' ? 'K' : item.dominant === 'D' ? 'D' : 'L';
 
+  const label = item.count > 999 ? '999+' : String(item.count);
+  ctx.save();
+  ctx.font = '700 10px "JetBrains Mono", monospace';
+  const textW = ctx.measureText(label).width;
+  const pillH = 20;
+  const iconPad = 13;
+  const pillW = Math.max(28, iconPad + textW + 10);
   const drawSx = item.sx;
   const drawSy = projection === 'iso' ? item.sy - ISO_PIN_LIFT_PX : item.sy;
 
   if (projection === 'iso') {
-    drawIsoStem(ctx, item.sx, item.sy, drawSy + r, color, 0.72);
+    drawIsoStem(ctx, item.sx, item.sy, drawSy + pillH * 0.5, color, 0.72);
   }
 
-  ctx.save();
+  // Subtle ambient halo
   ctx.beginPath();
-  ctx.arc(drawSx, drawSy, r + 3.5, 0, Math.PI * 2);
+  ctx.roundRect(drawSx - pillW / 2 - 2.5, drawSy - pillH / 2 - 2.5, pillW + 5, pillH + 5, 99);
   ctx.fillStyle = color;
   ctx.globalAlpha = 0.16;
   ctx.fill();
 
-  ctx.globalAlpha = 0.95;
+  // Dark glass capsule
+  ctx.globalAlpha = 0.94;
   ctx.beginPath();
-  ctx.arc(drawSx, drawSy, r, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
+  ctx.roundRect(drawSx - pillW / 2, drawSy - pillH / 2, pillW, pillH, 99);
+  ctx.fillStyle = 'rgba(7, 11, 20, 0.94)';
   ctx.fill();
-  ctx.lineWidth = 1.7;
+  ctx.lineWidth = 1.5;
   ctx.strokeStyle = color;
   ctx.stroke();
 
+  // Semantic dominant glyph + count
+  const iconX = drawSx - pillW / 2 + 10;
+  drawMarkerShape(ctx, domCode, iconX, drawSy, 0.56, 0.98);
+
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 10px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(item.count > 999 ? '999+' : String(item.count), drawSx, drawSy + 0.5);
+  ctx.fillText(label, iconX + 7, drawSy + 0.5);
   ctx.restore();
 
   return { drawSx, drawSy };

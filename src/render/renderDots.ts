@@ -1,13 +1,14 @@
 import { getPlayerDeathEvent, positionAtTime } from '../lib/interp';
 import { uvToScreen, ViewportFit } from '../lib/mapping';
 import { THEME } from '../lib/theme';
-import { PlayerData, ProjectionMode } from '../types';
+import { HitPlayer, PlayerData, ProjectionMode } from '../types';
 
 const ISO_DOT_LIFT_PX = 14;
 
 /**
  * Layer 5 (Match mode): Draw current-position actor dots and truncated UID labels.
- * Freezes dead players at their death location without advancing past death time.
+ * Freezes dead players at their death location without advancing past death time,
+ * and returns screen hit positions for live actor hover tooltips & click-to-focus.
  */
 export function renderDots(
   ctx: CanvasRenderingContext2D,
@@ -22,7 +23,7 @@ export function renderDots(
   showBots: boolean,
   selectedPlayerUid: string | null,
   projection: ProjectionMode = '2d'
-): void {
+): HitPlayer[] {
   const ordered = [
     ...players.filter((p) => p.bot && p.uid !== selectedPlayerUid),
     ...players.filter((p) => !p.bot && p.uid !== selectedPlayerUid),
@@ -31,6 +32,7 @@ export function renderDots(
 
   const pulseFactor = 1 + 0.16 * Math.sin(nowMs / 400);
   const totalBots = ordered.filter((p) => p.bot).length;
+  const hits: HitPlayer[] = [];
 
   for (const player of ordered) {
     if (player.bot && !showBots) continue;
@@ -54,6 +56,21 @@ export function renderDots(
     const { sx: baseSx, sy: baseSy } = uvToScreen(uv[0], uv[1], fit, zoom, panX, panY, projection);
     const sx = baseSx;
     const sy = projection === 'iso' && !isDead ? baseSy - ISO_DOT_LIFT_PX : baseSy;
+
+    let kills = 0;
+    for (const ev of player.ev) {
+      if (ev[0] <= currentT && ev[4] === 0 && (ev[3] === 'K' || ev[3] === 'BK')) kills++;
+    }
+    hits.push({
+      sx,
+      sy,
+      uid: player.uid,
+      isBot: player.bot,
+      isDead,
+      kills,
+      currentT,
+      deathT: deathEv ? deathEv[0] : Infinity,
+    });
 
     ctx.save();
     ctx.globalAlpha = dim;
@@ -120,4 +137,6 @@ export function renderDots(
 
     ctx.restore();
   }
+
+  return hits;
 }

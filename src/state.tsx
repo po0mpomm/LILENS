@@ -208,7 +208,7 @@ function reducer(state: AppState, action: Action): AppState {
           ...state,
           mode: 'explore',
           activePreset: action.preset,
-          map: primaryMap,
+          map: state.map || primaryMap,
           dates: [],
           quickFilter: 'all',
           heatmap: 'kill',
@@ -224,7 +224,7 @@ function reducer(state: AppState, action: Action): AppState {
           ...state,
           mode: 'explore',
           activePreset: action.preset,
-          map: primaryMap,
+          map: state.map || primaryMap,
           dates: [],
           quickFilter: 'all',
           heatmap: 'loot',
@@ -236,7 +236,10 @@ function reducer(state: AppState, action: Action): AppState {
         };
       }
       if (action.preset === 'rare_2h') {
-        const m2h = matches.find((m) => m.humans >= 2) ?? matches[0];
+        const m2h =
+          matches.find((m) => m.map === state.map && m.humans >= 2) ??
+          matches.find((m) => m.humans >= 2) ??
+          matches[0];
         if (!m2h) return state;
         return {
           ...state,
@@ -251,7 +254,9 @@ function reducer(state: AppState, action: Action): AppState {
         };
       }
       const mBot =
-        [...matches].sort((a, b) => b.bots + b.kills - (a.bots + a.kills))[0] ?? matches[0];
+        [...matches]
+          .filter((m) => !state.map || m.map === state.map)
+          .sort((a, b) => b.bots + b.kills - (a.bots + a.kills))[0] ?? matches[0];
       if (!mBot) return state;
       return {
         ...state,

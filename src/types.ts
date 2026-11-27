@@ -122,6 +122,17 @@ export interface HitMarker {
   uid?: string;
 }
 
+export interface HitPlayer {
+  sx: number;
+  sy: number;
+  uid: string;
+  isBot: boolean;
+  isDead: boolean;
+  kills: number;
+  currentT: number;
+  deathT: number;
+}
+
 export interface AppState {
   mode: Mode;
   projection: ProjectionMode;
