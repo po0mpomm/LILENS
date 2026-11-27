@@ -253,6 +253,7 @@ describe('interp.ts & heat.ts & url.ts', () => {
       mode: 'match',
       projection: 'iso',
       activeTool: 'pan',
+      activePreset: null,
       leftOpen: true,
       rightOpen: true,
       rightTab: 'layers',

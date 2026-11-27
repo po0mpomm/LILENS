@@ -98,6 +98,13 @@ button {
   border-radius: var(--radius-pill);
   max-width: calc(100vw - 24px);
   white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.top-command-pill::-webkit-scrollbar,
+.bottom-dock::-webkit-scrollbar {
+  display: none;
 }
 
 .brand-mark {
@@ -753,6 +760,8 @@ button {
   align-items: center;
   gap: 8px;
   max-width: calc(100vw - 32px);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .preset-pill-btn {
@@ -1064,4 +1073,61 @@ button {
   background: rgba(210, 255, 0, 0.1);
   padding: 1px 5px;
   border-radius: 3px;
+}
+
+@media (max-width: 1220px) {
+  .left-vault {
+    width: 244px;
+  }
+
+  .right-inspector {
+    width: 266px;
+  }
+
+  .canvas-hud-top-right,
+  .canvas-hud-bottom-right {
+    right: 294px;
+  }
+}
+
+@media (max-width: 820px) {
+  .top-command-pill {
+    top: 10px;
+    padding: 5px 8px 5px 10px;
+    gap: 6px;
+  }
+
+  .brand-tag {
+    display: none;
+  }
+
+  .floating-island {
+    top: 64px;
+    bottom: 76px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .left-vault {
+    left: 12px;
+  }
+
+  .right-inspector {
+    right: 12px;
+  }
+
+  .edge-reopen-btn {
+    top: 66px;
+  }
+
+  .canvas-hud-top-right {
+    top: 64px;
+  }
+
+  .canvas-hud-bottom-right {
+    bottom: 76px;
+  }
+
+  .dock-kpi {
+    display: none;
+  }
 }

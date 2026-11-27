@@ -452,6 +452,27 @@ export function RightPanel({
 
                     {state.heatmap !== 'off' && (
                       <>
+                        {state.heatmap === 'traffic' && (
+                          <div
+                            className="chip-row"
+                            style={{ marginTop: 8, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}
+                            aria-label="Traffic actor split"
+                          >
+                            {(['both', 'human', 'bot'] as const).map((sp) => (
+                              <button
+                                key={sp}
+                                type="button"
+                                className={`heatmap-btn ${state.heatmapOpts.actorSplit === sp ? 'active' : ''}`}
+                                aria-pressed={state.heatmapOpts.actorSplit === sp}
+                                onClick={() =>
+                                  dispatch({ type: 'SET_HEATMAP_OPTS', opts: { actorSplit: sp } })
+                                }
+                              >
+                                {sp}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         <div className="slider-row">
                           <span>Alpha</span>
                           <input

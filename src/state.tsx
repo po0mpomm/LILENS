@@ -54,6 +54,7 @@ const INITIAL_STATE: AppState = {
   mode: 'explore',
   projection: '2d',
   activeTool: 'pan',
+  activePreset: 'kill_chokes',
   leftOpen: true,
   rightOpen: true,
   rightTab: 'layers',
@@ -83,8 +84,11 @@ const INITIAL_STATE: AppState = {
 function createInitialState(): AppState {
   if (typeof window === 'undefined') return INITIAL_STATE;
   const parsed = parseStateFromQuery(window.location.search);
+  const w = window.innerWidth;
   return {
     ...INITIAL_STATE,
+    leftOpen: w >= 1024,
+    rightOpen: w >= 1120,
     ...parsed,
     playback: { ...INITIAL_STATE.playback, ...(parsed.playback ?? {}) },
   };
@@ -112,6 +116,7 @@ function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         mode: action.mode,
+        activePreset: null,
         rightTab: action.mode === 'match' ? 'match' : 'layers',
         playback: { ...state.playback, playing: false },
       };
@@ -162,6 +167,7 @@ function reducer(state: AppState, action: Action): AppState {
         return {
           ...state,
           mode: 'explore',
+          activePreset: action.preset,
           map: findMapByStormRate(),
           dates: [],
           quickFilter: 'storm',
@@ -177,6 +183,7 @@ function reducer(state: AppState, action: Action): AppState {
         return {
           ...state,
           mode: 'explore',
+          activePreset: action.preset,
           map: primaryMap,
           dates: [],
           quickFilter: 'all',
@@ -192,6 +199,7 @@ function reducer(state: AppState, action: Action): AppState {
         return {
           ...state,
           mode: 'explore',
+          activePreset: action.preset,
           map: primaryMap,
           dates: [],
           quickFilter: 'all',
@@ -209,6 +217,7 @@ function reducer(state: AppState, action: Action): AppState {
         return {
           ...state,
           mode: 'match',
+          activePreset: action.preset,
           map: m2h.map,
           matchId: m2h.id,
           rightTab: 'match',
@@ -223,6 +232,7 @@ function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         mode: 'match',
+        activePreset: action.preset,
         map: mBot.map,
         matchId: mBot.id,
         rightTab: 'match',
@@ -234,6 +244,7 @@ function reducer(state: AppState, action: Action): AppState {
     case 'SET_MAP':
       return {
         ...state,
+        activePreset: null,
         map: action.map,
         matchId: null,
         selectedPlayerUid: null,
@@ -249,18 +260,19 @@ function reducer(state: AppState, action: Action): AppState {
       const nextDates = exists
         ? state.dates.filter((d) => d !== action.date)
         : [...state.dates, action.date].sort();
-      return { ...state, dates: nextDates };
+      return { ...state, activePreset: null, dates: nextDates };
     }
     case 'CLEAR_DATES':
-      return { ...state, dates: [] };
+      return { ...state, activePreset: null, dates: [] };
     case 'SET_SEARCH':
       return { ...state, searchQuery: action.query };
     case 'SET_QUICK_FILTER':
-      return { ...state, quickFilter: action.filter };
+      return { ...state, activePreset: null, quickFilter: action.filter };
     case 'SELECT_MATCH':
       return {
         ...state,
         mode: 'match',
+        activePreset: null,
         rightTab: 'match',
         map: action.map ?? state.map,
         matchId: action.matchId,
@@ -286,11 +298,13 @@ function reducer(state: AppState, action: Action): AppState {
     case 'TOGGLE_ACTOR':
       return {
         ...state,
+        activePreset: null,
         actors: { ...state.actors, [action.actor]: !state.actors[action.actor] },
       };
     case 'TOGGLE_EVENT':
       return {
         ...state,
+        activePreset: null,
         eventToggles: { ...state.eventToggles, [action.key]: !state.eventToggles[action.key] },
       };
     case 'TOGGLE_DUPLICATES':
@@ -298,7 +312,7 @@ function reducer(state: AppState, action: Action): AppState {
     case 'TOGGLE_GHOST':
       return { ...state, showGhost: !state.showGhost };
     case 'TOGGLE_CLUSTER':
-      return { ...state, clusterMarkers: !state.clusterMarkers };
+      return { ...state, activePreset: null, clusterMarkers: !state.clusterMarkers };
     case 'TOGGLE_EXPLORE_PATHS':
       return { ...state, exploreShowPaths: !state.exploreShowPaths };
     case 'TOGGLE_GRID':
@@ -306,9 +320,9 @@ function reducer(state: AppState, action: Action): AppState {
     case 'SET_MAP_DIM':
       return { ...state, mapDim: action.dim };
     case 'SET_EXPLORE_TIME_RANGE':
-      return { ...state, exploreTimeRange: action.range };
+      return { ...state, activePreset: null, exploreTimeRange: action.range };
     case 'SET_HEATMAP':
-      return { ...state, heatmap: action.layer };
+      return { ...state, activePreset: null, heatmap: action.layer };
     case 'SET_HEATMAP_OPTS':
       return { ...state, heatmapOpts: { ...state.heatmapOpts, ...action.opts } };
     case 'SET_VIEW':

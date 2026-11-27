@@ -126,6 +126,7 @@ export interface AppState {
   mode: Mode;
   projection: ProjectionMode;
   activeTool: CanvasTool;
+  activePreset: DesignerPreset | null;
   leftOpen: boolean;
   rightOpen: boolean;
   rightTab: RightTab;

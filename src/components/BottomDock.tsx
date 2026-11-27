@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useAppState } from '../state';
 import { DesignerPreset, IndexData, MatchData, MatchMeta } from '../types';
 import { PlaybackBar } from './PlaybackBar';
@@ -19,7 +18,6 @@ interface BottomDockProps {
 
 export function BottomDock({ indexData, displayedMatches, activeMatch }: BottomDockProps) {
   const { state, dispatch } = useAppState();
-  const [activePreset, setActivePreset] = useState<DesignerPreset | null>('kill_chokes');
 
   if (state.mode === 'match') {
     return <PlaybackBar match={activeMatch} />;
@@ -31,12 +29,11 @@ export function BottomDock({ indexData, displayedMatches, activeMatch }: BottomD
         <button
           key={p.id}
           type="button"
-          className={`preset-pill-btn ${activePreset === p.id ? 'active' : ''}`}
+          className={`preset-pill-btn ${state.activePreset === p.id ? 'active' : ''}`}
           title={p.hint}
           disabled={!indexData}
           onClick={() => {
             if (!indexData) return;
-            setActivePreset(p.id);
             dispatch({ type: 'APPLY_PRESET', preset: p.id, index: indexData });
           }}
         >
