@@ -82,10 +82,12 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           }}
         >
           <strong>Shortcuts:</strong>{' '}
-          <span className="mono">Space</span> Play/Pause · <span className="mono">←/→</span> ±5s ·{' '}
-          <span className="mono">[ / ]</span> Speed · <span className="mono">M</span> Distance Ruler ·{' '}
-          <span className="mono">G</span> Sector Grid · <span className="mono">R</span> Reset Zoom ·{' '}
-          <span className="mono">Esc</span> Close
+          <span className="mono">I</span> 2D/2.5D · <span className="mono">Z</span> Zone Box (or{' '}
+          <span className="mono">Shift+Drag</span>) · <span className="mono">V</span> Pan ·{' '}
+          <span className="mono">M</span> Ruler · <span className="mono">G</span> Grid ·{' '}
+          <span className="mono">R</span> Reset Zoom · <span className="mono">Space</span> Play/Pause ·{' '}
+          <span className="mono">←/→</span> ±5s · <span className="mono">[ / ]</span> Speed ·{' '}
+          <span className="mono">Esc</span> Cancel
         </div>
       </div>
     </div>

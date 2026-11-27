@@ -1,7 +1,9 @@
 import { getPlayerDeathEvent, positionAtTime } from '../lib/interp';
 import { uvToScreen, ViewportFit } from '../lib/mapping';
 import { THEME } from '../lib/theme';
-import { PlayerData } from '../types';
+import { PlayerData, ProjectionMode } from '../types';
+
+const ISO_DOT_LIFT_PX = 14;
 
 /**
  * Layer 5 (Match mode): Draw current-position actor dots and truncated UID labels.
@@ -18,7 +20,8 @@ export function renderDots(
   panY: number,
   showHumans: boolean,
   showBots: boolean,
-  selectedPlayerUid: string | null
+  selectedPlayerUid: string | null,
+  projection: ProjectionMode = '2d'
 ): void {
   const ordered = [
     ...players.filter((p) => p.bot && p.uid !== selectedPlayerUid),
@@ -48,7 +51,9 @@ export function renderDots(
     }
     if (!uv) continue;
 
-    const { sx, sy } = uvToScreen(uv[0], uv[1], fit, zoom, panX, panY);
+    const { sx: baseSx, sy: baseSy } = uvToScreen(uv[0], uv[1], fit, zoom, panX, panY, projection);
+    const sx = baseSx;
+    const sy = projection === 'iso' && !isDead ? baseSy - ISO_DOT_LIFT_PX : baseSy;
 
     ctx.save();
     ctx.globalAlpha = dim;
@@ -65,6 +70,21 @@ export function renderDots(
     const cfg = player.bot ? THEME.botDot : THEME.humanDot;
     const baseR = isSelected ? cfg.radius * 1.25 : cfg.radius;
     const r = player.bot ? baseR : baseR * pulseFactor;
+
+    if (projection === 'iso') {
+      ctx.fillStyle = cfg.color;
+      ctx.globalAlpha = dim * 0.6;
+      ctx.beginPath();
+      ctx.ellipse(baseSx, baseSy, 3.5, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = cfg.color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(baseSx, baseSy);
+      ctx.lineTo(sx, sy + r);
+      ctx.stroke();
+      ctx.globalAlpha = dim;
+    }
 
     if (!player.bot || isSelected) {
       ctx.shadowColor = cfg.color;
@@ -86,11 +106,11 @@ export function renderDots(
       const textW = ctx.measureText(label).width;
       const lx = sx - textW / 2 - padX;
       const ly = sy + r + 5;
-      ctx.fillStyle = 'rgba(8, 11, 18, 0.85)';
+      ctx.fillStyle = 'rgba(5, 7, 13, 0.88)';
       ctx.beginPath();
       ctx.roundRect(lx, ly, textW + padX * 2, 15, 4);
       ctx.fill();
-      ctx.strokeStyle = player.bot ? 'rgba(255, 167, 38, 0.5)' : 'rgba(0, 229, 255, 0.55)';
+      ctx.strokeStyle = player.bot ? 'rgba(255, 167, 38, 0.55)' : 'rgba(0, 229, 255, 0.6)';
       ctx.lineWidth = 0.8;
       ctx.stroke();
       ctx.fillStyle = player.bot ? '#FFA726' : '#00E5FF';

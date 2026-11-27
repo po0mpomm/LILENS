@@ -1,12 +1,32 @@
 import React, { createContext, useContext, useEffect, useReducer } from 'react';
 import { parseStateFromQuery, serializeStateToQuery } from './lib/url';
-import { AppState, HeatmapLayer, IndexData, MapId, MatchQuickFilter, Mode, SortOrder } from './types';
+import {
+  AppState,
+  CanvasTool,
+  DesignerPreset,
+  HeatmapLayer,
+  IndexData,
+  MapId,
+  MatchQuickFilter,
+  Mode,
+  ProjectionMode,
+  RightTab,
+  SortOrder,
+  ZoneRect,
+} from './types';
 
 export const PLAYBACK_SPEEDS = [1, 2, 5, 10, 20];
 
 export type Action =
   | { type: 'INIT_FROM_INDEX'; index: IndexData }
   | { type: 'SET_MODE'; mode: Mode }
+  | { type: 'SET_PROJECTION'; projection: ProjectionMode }
+  | { type: 'SET_TOOL'; tool: CanvasTool }
+  | { type: 'SET_ZONE_RECT'; zone: ZoneRect | null }
+  | { type: 'TOGGLE_LEFT_PANEL'; open?: boolean }
+  | { type: 'TOGGLE_RIGHT_PANEL'; open?: boolean }
+  | { type: 'SET_RIGHT_TAB'; tab: RightTab }
+  | { type: 'APPLY_PRESET'; preset: DesignerPreset; index: IndexData }
   | { type: 'SET_MAP'; map: MapId; maxDur?: number }
   | { type: 'TOGGLE_DATE'; date: string }
   | { type: 'CLEAR_DATES' }
@@ -23,7 +43,6 @@ export type Action =
   | { type: 'TOGGLE_EXPLORE_PATHS' }
   | { type: 'TOGGLE_GRID' }
   | { type: 'SET_MAP_DIM'; dim: number }
-  | { type: 'TOGGLE_RULER' }
   | { type: 'SET_EXPLORE_TIME_RANGE'; range: [number, number] }
   | { type: 'SET_HEATMAP'; layer: HeatmapLayer }
   | { type: 'SET_HEATMAP_OPTS'; opts: Partial<AppState['heatmapOpts']> }
@@ -33,6 +52,12 @@ export type Action =
 
 const INITIAL_STATE: AppState = {
   mode: 'explore',
+  projection: '2d',
+  activeTool: 'pan',
+  leftOpen: true,
+  rightOpen: true,
+  rightTab: 'layers',
+  zoneRect: null,
   map: '',
   dates: [],
   matchId: null,
@@ -41,17 +66,16 @@ const INITIAL_STATE: AppState = {
   sortBy: 'date',
   selectedPlayerUid: null,
   actors: { humans: true, bots: true },
-  eventToggles: { K: true, D: true, S: true, L: true },
+  eventToggles: { K: true, D: true, S: true, L: false },
   showDuplicates: false,
   showGhost: true,
   clusterMarkers: true,
   exploreShowPaths: false,
   showGrid: false,
-  mapDim: 0,
+  mapDim: 0.1,
   exploreTimeRange: [0, 9999],
-  heatmap: 'traffic',
-  heatmapOpts: { opacity: 0.48, radius: 18, actorSplit: 'both' },
-  rulerActive: false,
+  heatmap: 'kill',
+  heatmapOpts: { opacity: 0.5, radius: 18, actorSplit: 'both' },
   view: { zoom: 1, panX: 0, panY: 0 },
   playback: { t: 0, playing: false, speed: 5, loop: false },
 };
@@ -88,14 +112,132 @@ function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         mode: action.mode,
+        rightTab: action.mode === 'match' ? 'match' : 'layers',
         playback: { ...state.playback, playing: false },
       };
+    case 'SET_PROJECTION':
+      return { ...state, projection: action.projection };
+    case 'SET_TOOL':
+      return { ...state, activeTool: action.tool };
+    case 'SET_ZONE_RECT':
+      return {
+        ...state,
+        zoneRect: action.zone,
+        rightTab: action.zone ? 'metrics' : state.rightTab,
+        rightOpen: action.zone ? true : state.rightOpen,
+      };
+    case 'TOGGLE_LEFT_PANEL':
+      return { ...state, leftOpen: action.open ?? !state.leftOpen };
+    case 'TOGGLE_RIGHT_PANEL':
+      return { ...state, rightOpen: action.open ?? !state.rightOpen };
+    case 'SET_RIGHT_TAB':
+      return { ...state, rightTab: action.tab, rightOpen: true };
+    case 'APPLY_PRESET': {
+      const matches = action.index.matches;
+      const maxDur = action.index.maxDur || 900;
+      const mapIds = Object.keys(action.index.maps);
+      const findMapByStormRate = () => {
+        const stats: Record<string, { storm: number; total: number }> = {};
+        for (const m of matches) {
+          if (!stats[m.map]) stats[m.map] = { storm: 0, total: 0 };
+          stats[m.map].storm += m.storm;
+          stats[m.map].total += 1;
+        }
+        return (
+          mapIds.sort(
+            (a, b) =>
+              (stats[b]?.storm ?? 0) / Math.max(1, stats[b]?.total ?? 1) -
+              (stats[a]?.storm ?? 0) / Math.max(1, stats[a]?.total ?? 1)
+          )[0] ?? state.map
+        );
+      };
+      const primaryMap =
+        mapIds.sort(
+          (a, b) =>
+            matches.filter((m) => m.map === b).length -
+            matches.filter((m) => m.map === a).length
+        )[0] ?? state.map;
+
+      if (action.preset === 'storm_traps') {
+        return {
+          ...state,
+          mode: 'explore',
+          map: findMapByStormRate(),
+          dates: [],
+          quickFilter: 'storm',
+          heatmap: 'storm',
+          eventToggles: { K: false, D: false, S: true, L: false },
+          clusterMarkers: false,
+          exploreTimeRange: [0, maxDur],
+          zoneRect: null,
+          view: { zoom: 1, panX: 0, panY: 0 },
+        };
+      }
+      if (action.preset === 'kill_chokes') {
+        return {
+          ...state,
+          mode: 'explore',
+          map: primaryMap,
+          dates: [],
+          quickFilter: 'all',
+          heatmap: 'kill',
+          eventToggles: { K: true, D: false, S: false, L: false },
+          clusterMarkers: true,
+          exploreTimeRange: [0, maxDur],
+          zoneRect: null,
+          view: { zoom: 1, panX: 0, panY: 0 },
+        };
+      }
+      if (action.preset === 'safe_loot') {
+        return {
+          ...state,
+          mode: 'explore',
+          map: primaryMap,
+          dates: [],
+          quickFilter: 'all',
+          heatmap: 'loot',
+          eventToggles: { K: true, D: false, S: false, L: false },
+          clusterMarkers: true,
+          exploreTimeRange: [0, maxDur],
+          zoneRect: null,
+          view: { zoom: 1, panX: 0, panY: 0 },
+        };
+      }
+      if (action.preset === 'rare_2h') {
+        const m2h = matches.find((m) => m.humans >= 2) ?? matches[0];
+        if (!m2h) return state;
+        return {
+          ...state,
+          mode: 'match',
+          map: m2h.map,
+          matchId: m2h.id,
+          rightTab: 'match',
+          eventToggles: { K: true, D: true, S: true, L: true },
+          playback: { ...state.playback, t: m2h.dur, playing: false },
+          view: { zoom: 1, panX: 0, panY: 0 },
+        };
+      }
+      const mBot =
+        [...matches].sort((a, b) => b.bots + b.kills - (a.bots + a.kills))[0] ?? matches[0];
+      if (!mBot) return state;
+      return {
+        ...state,
+        mode: 'match',
+        map: mBot.map,
+        matchId: mBot.id,
+        rightTab: 'match',
+        eventToggles: { K: true, D: true, S: true, L: true },
+        playback: { ...state.playback, t: mBot.dur, playing: false },
+        view: { zoom: 1, panX: 0, panY: 0 },
+      };
+    }
     case 'SET_MAP':
       return {
         ...state,
         map: action.map,
         matchId: null,
         selectedPlayerUid: null,
+        zoneRect: null,
         mode: 'explore',
         view: { zoom: 1, panX: 0, panY: 0 },
         playback: { ...state.playback, t: 0, playing: false },
@@ -119,9 +261,11 @@ function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         mode: 'match',
+        rightTab: 'match',
         map: action.map ?? state.map,
         matchId: action.matchId,
         selectedPlayerUid: null,
+        eventToggles: { K: true, D: true, S: true, L: true },
         view:
           action.map && action.map !== state.map
             ? { zoom: 1, panX: 0, panY: 0 }
@@ -161,8 +305,6 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, showGrid: !state.showGrid };
     case 'SET_MAP_DIM':
       return { ...state, mapDim: action.dim };
-    case 'TOGGLE_RULER':
-      return { ...state, rulerActive: !state.rulerActive };
     case 'SET_EXPLORE_TIME_RANGE':
       return { ...state, exploreTimeRange: action.range };
     case 'SET_HEATMAP':
@@ -202,6 +344,7 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
     state.mode,
     state.matchId,
     state.heatmap,
+    state.projection,
     state.actors.humans,
     state.actors.bots,
     state.clusterMarkers,

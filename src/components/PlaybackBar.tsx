@@ -24,13 +24,11 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         if (!state.eventToggles[cat]) return;
         const color =
           cat === 'K' ? '#FF1744' : cat === 'D' ? '#FF6D00' : cat === 'S' ? '#E040FB' : '#69F0AE';
-        list.push({ t, color, height: cat === 'L' ? 4 : 8, key: `${pi}-${ei}` });
+        list.push({ t, color, height: cat === 'L' ? 4 : 7, key: `${pi}-${ei}` });
       });
     });
     return list;
   }, [match, dur, state.showDuplicates, state.eventToggles]);
-
-  if (state.mode !== 'match') return null;
 
   const pct = dur > 0 ? Math.min(100, (state.playback.t / dur) * 100) : 0;
 
@@ -44,13 +42,21 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
   };
 
   return (
-    <footer className="playback-bar" aria-label="Match timeline playback">
+    <footer className="bottom-dock playback-dock glass-island" aria-label="Match timeline playback">
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => dispatch({ type: 'SET_MODE', mode: 'explore' })}
+        title="Return to Explore Spatial Heatmap"
+      >
+        ← Explore
+      </button>
+
       <button
         type="button"
         className="icon-btn"
         onClick={() => dispatch({ type: 'SET_PLAYBACK', playback: { t: 0, playing: false } })}
         title="Rewind to 00:00"
-        style={{ padding: '0 8px' }}
       >
         ⏮
       </button>
@@ -63,12 +69,12 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         title="Play / Pause (Space)"
       >
         {state.playback.playing ? (
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
             <rect x="3" y="2" width="4" height="12" rx="1" />
             <rect x="9" y="2" width="4" height="12" rx="1" />
           </svg>
         ) : (
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor">
             <polygon points="4,2 14,8 4,14" />
           </svg>
         )}
@@ -85,16 +91,29 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         onMouseLeave={() => setHoverTip(null)}
       >
         {hoverTip && (
-          <div className="scrubber-hover-tip mono" style={{ left: `${hoverTip.pct}%` }}>
+          <div
+            className="glass-island mono"
+            style={{
+              position: 'absolute',
+              bottom: 24,
+              left: `${hoverTip.pct}%`,
+              transform: 'translateX(-50%)',
+              padding: '2px 6px',
+              borderRadius: 6,
+              fontSize: 10,
+              color: 'var(--accent-volt)',
+              pointerEvents: 'none',
+            }}
+          >
             {fmtTime(hoverTip.t)}
           </div>
         )}
 
-        <div className="scrubber-ticks" aria-hidden="true">
+        <div className="event-ticks" aria-hidden="true">
           {ticks.map((tk) => (
             <span
               key={tk.key}
-              className="scrubber-tick"
+              className="event-tick"
               style={{
                 left: `${(tk.t / dur) * 100}%`,
                 height: tk.height,
@@ -111,13 +130,13 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         <input
           type="range"
           aria-label="Match playback timeline"
-          className="scrubber-input"
+          className="scrubber-range"
           min={0}
           max={Math.max(1, dur)}
           step={0.5}
           value={Math.min(state.playback.t, dur)}
           style={{
-            background: `linear-gradient(to right, #00E5FF 0%, #00E5FF ${pct}%, #1f2b42 ${pct}%, #1f2b42 100%)`,
+            background: `linear-gradient(to right, #D2FF00 0%, #D2FF00 ${pct}%, #1a263f ${pct}%, #1a263f 100%)`,
           }}
           onChange={(e) =>
             dispatch({
@@ -130,7 +149,7 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
 
       <button
         type="button"
-        className={`speed-btn ${state.playback.loop ? 'icon-btn--active' : ''}`}
+        className={`speed-btn ${state.playback.loop ? 'active' : ''}`}
         aria-pressed={state.playback.loop}
         onClick={() =>
           dispatch({ type: 'SET_PLAYBACK', playback: { loop: !state.playback.loop } })
@@ -140,12 +159,12 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         Loop
       </button>
 
-      <div className="speed-btns" role="group" aria-label="Playback speed">
+      <div className="speed-group" role="group" aria-label="Playback speed">
         {PLAYBACK_SPEEDS.map((sp) => (
           <button
             key={sp}
             type="button"
-            className="speed-btn"
+            className={`speed-btn ${state.playback.speed === sp ? 'active' : ''}`}
             aria-pressed={state.playback.speed === sp}
             onClick={() => dispatch({ type: 'SET_PLAYBACK', playback: { speed: sp } })}
           >
@@ -154,8 +173,9 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
         ))}
       </div>
 
-      <div className="scrubber-time mono">
-        <strong>{fmtTime(state.playback.t)}</strong> / {fmtTime(dur)}
+      <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+        <strong style={{ color: 'var(--accent-volt)' }}>{fmtTime(state.playback.t)}</strong> /{' '}
+        {fmtTime(dur)}
       </div>
     </footer>
   );

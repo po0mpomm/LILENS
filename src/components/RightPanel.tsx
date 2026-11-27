@@ -3,7 +3,7 @@ import { upperBound } from '../dsa/BinaryTimeline';
 import { getPlayerDeathEvent } from '../lib/interp';
 import { EVENT_LABELS } from '../lib/theme';
 import { useAppState } from '../state';
-import { AggregateEvent, EventCode, HeatmapLayer, MatchData, MatchMeta } from '../types';
+import { AggregateEvent, EventCode, HeatmapLayer, MatchData, MatchMeta, RightTab } from '../types';
 
 const HEATMAP_LAYERS: { id: HeatmapLayer; label: string }[] = [
   { id: 'off', label: 'Off' },
@@ -12,6 +12,12 @@ const HEATMAP_LAYERS: { id: HeatmapLayer; label: string }[] = [
   { id: 'death', label: 'Deaths' },
   { id: 'storm', label: 'Storm' },
   { id: 'loot', label: 'Loot' },
+];
+
+const INSPECTOR_TABS: { id: RightTab; label: string }[] = [
+  { id: 'layers', label: 'Layers' },
+  { id: 'metrics', label: 'Zone & Stats' },
+  { id: 'match', label: 'Match' },
 ];
 
 function fmtTime(sec: number): string {
@@ -58,7 +64,6 @@ interface RightPanelProps {
   allowedMatchIds: Set<string> | null;
   activeMatch: MatchData | null;
   maxDur: number;
-  mobileOpen?: boolean;
 }
 
 export function RightPanel({
@@ -67,9 +72,14 @@ export function RightPanel({
   allowedMatchIds,
   activeMatch,
   maxDur,
-  mobileOpen = false,
 }: RightPanelProps) {
   const { state, dispatch } = useAppState();
+
+  const matchLookup = useMemo(() => {
+    const m = new Map<string, MatchMeta>();
+    for (const item of displayedMatches) m.set(item.id, item);
+    return m;
+  }, [displayedMatches]);
 
   const stats = useMemo(() => {
     if (state.mode === 'match' && activeMatch) {
@@ -94,13 +104,13 @@ export function RightPanel({
         primaryLabel: 'Duration',
         primaryVal: Math.round(activeMatch.dur / 60),
         primarySuffix: 'm',
+        avgLabel: 'Players',
+        avgVal: activeMatch.players.length,
+        avgSuffix: '',
         kills,
         deaths,
         storm,
         loot,
-        avgLabel: 'Players',
-        avgVal: activeMatch.players.length,
-        avgSuffix: '',
       };
     }
 
@@ -134,13 +144,13 @@ export function RightPanel({
       primaryLabel: 'Matches',
       primaryVal: displayedMatches.length,
       primarySuffix: '',
+      avgLabel: 'Avg Dur',
+      avgVal: avgMin,
+      avgSuffix: 'm',
       kills,
       deaths,
       storm,
       loot,
-      avgLabel: 'Avg Dur',
-      avgVal: avgMin,
-      avgSuffix: 'm',
     };
   }, [
     state.mode,
@@ -151,6 +161,82 @@ export function RightPanel({
     aggEvents,
     allowedMatchIds,
     displayedMatches,
+  ]);
+
+  const zoneStats = useMemo(() => {
+    const z = state.zoneRect;
+    if (!z) return null;
+    let kills = 0;
+    let deaths = 0;
+    let storm = 0;
+    let loot = 0;
+    const byMatch = new Map<string, number>();
+
+    if (state.mode === 'match' && activeMatch) {
+      for (const p of activeMatch.players) {
+        if (p.bot && !state.actors.bots) continue;
+        if (!p.bot && !state.actors.humans) continue;
+        for (const [, u, v, code, dup] of p.ev) {
+          if (!state.showDuplicates && dup === 1) continue;
+          if (u < z.u0 || u > z.u1 || v < z.v0 || v > z.v1) continue;
+          if (code === 'K' || code === 'BK') kills++;
+          else if (code === 'D' || code === 'BD') deaths++;
+          else if (code === 'S') {
+            storm++;
+            deaths++;
+          } else if (code === 'L') loot++;
+          byMatch.set(activeMatch.id, (byMatch.get(activeMatch.id) ?? 0) + 1);
+        }
+      }
+    } else {
+      const [tMin, tMax] = state.exploreTimeRange;
+      for (const ev of aggEvents) {
+        if (ev.isBot && !state.actors.bots) continue;
+        if (!ev.isBot && !state.actors.humans) continue;
+        if (!state.showDuplicates && ev.isDup) continue;
+        if (ev.t < tMin || ev.t > tMax) continue;
+        if (allowedMatchIds && !allowedMatchIds.has(ev.matchId)) continue;
+        if (ev.u < z.u0 || ev.u > z.u1 || ev.v < z.v0 || ev.v > z.v1) continue;
+
+        const w = ev.code === 'L' ? 1 : 2;
+        byMatch.set(ev.matchId, (byMatch.get(ev.matchId) ?? 0) + w);
+        if (ev.code === 'K' || ev.code === 'BK') kills++;
+        else if (ev.code === 'D' || ev.code === 'BD') deaths++;
+        else if (ev.code === 'S') {
+          storm++;
+          deaths++;
+        } else if (ev.code === 'L') loot++;
+      }
+    }
+
+    let topMatchId: string | null = null;
+    let topScore = -1;
+    for (const [mid, score] of byMatch) {
+      if (score > topScore) {
+        topScore = score;
+        topMatchId = mid;
+      }
+    }
+
+    const lootToKill = kills > 0 ? (loot / kills).toFixed(1) : loot > 0 ? `${loot}:0` : '0.0';
+    return {
+      kills,
+      deaths,
+      storm,
+      loot,
+      matches: byMatch.size,
+      lootToKill,
+      topMatchId,
+    };
+  }, [
+    state.zoneRect,
+    state.mode,
+    state.actors,
+    state.showDuplicates,
+    state.exploreTimeRange,
+    activeMatch,
+    aggEvents,
+    allowedMatchIds,
   ]);
 
   const timelineEvents = useMemo(() => {
@@ -171,442 +257,584 @@ export function RightPanel({
     state.mode === 'match' ? upperBound(timelineEvents.times, state.playback.t) : 0;
 
   return (
-    <aside
-      className={`right-panel ${mobileOpen ? 'right-panel--open' : ''}`}
-      aria-label="Legend, layers, roster, and stats"
-    >
-      <div className="panel-block">
-        <div className="section-label">Legend</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#94a3b8' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <svg width="20" height="10">
-              <line x1="1" y1="5" x2="19" y2="5" stroke="#00E5FF" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
-            <span>Human Path</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <svg width="20" height="10">
-              <line x1="1" y1="5" x2="19" y2="5" stroke="#FFA726" strokeWidth="1.3" strokeOpacity="0.65" strokeLinecap="round" />
-            </svg>
-            <span>Bot Path</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="panel-block">
-        <div className="section-label">Layers &amp; Markers</div>
-
+    <>
+      {!state.rightOpen && (
         <button
           type="button"
-          className="event-toggle"
-          aria-pressed={state.eventToggles.K}
-          onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'K' })}
+          className="edge-reopen-btn glass-island right"
+          onClick={() => dispatch({ type: 'TOGGLE_RIGHT_PANEL', open: true })}
+          title="Open Telemetry Inspector"
         >
-          <span className="event-toggle__left">
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <line x1="3" y1="3" x2="13" y2="13" stroke="#FF1744" strokeWidth="2.3" strokeLinecap="round" />
-              <line x1="13" y1="3" x2="3" y2="13" stroke="#FF1744" strokeWidth="2.3" strokeLinecap="round" />
-            </svg>
-            Kills
-          </span>
-          <span className="toggle-switch" data-on={state.eventToggles.K} />
-        </button>
-
-        <button
-          type="button"
-          className="event-toggle"
-          aria-pressed={state.eventToggles.D}
-          onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'D' })}
-        >
-          <span className="event-toggle__left">
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <circle cx="8" cy="8" r="5" fill="#FF1744" stroke="#FFFFFF" strokeWidth="1.5" />
-            </svg>
-            Deaths
-          </span>
-          <span className="toggle-switch" data-on={state.eventToggles.D} />
-        </button>
-
-        <button
-          type="button"
-          className="event-toggle"
-          aria-pressed={state.eventToggles.S}
-          onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'S' })}
-        >
-          <span className="event-toggle__left">
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <polygon points="9,1 5,8 9,8 6,15 12,7 8,7" fill="#E040FB" stroke="#FFFFFF" strokeWidth="0.7" />
-            </svg>
-            Storm Deaths
-          </span>
-          <span className="toggle-switch" data-on={state.eventToggles.S} />
-        </button>
-
-        <button
-          type="button"
-          className="event-toggle"
-          aria-pressed={state.eventToggles.L}
-          onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'L' })}
-        >
-          <span className="event-toggle__left">
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <polygon points="8,2 14,8 8,14 2,8" fill="#69F0AE" stroke="#064E3B" strokeWidth="1" />
-            </svg>
-            Loot Pickups
-          </span>
-          <span className="toggle-switch" data-on={state.eventToggles.L} />
-        </button>
-
-        {state.mode === 'explore' && (
-          <>
-            <button
-              type="button"
-              className="event-toggle"
-              aria-pressed={state.exploreShowPaths}
-              onClick={() => dispatch({ type: 'TOGGLE_EXPLORE_PATHS' })}
-              title="Overlay sample player routes from top 20 filtered matches"
-            >
-              <span className="event-toggle__left">Sample Paths (20)</span>
-              <span className="toggle-switch" data-on={state.exploreShowPaths} />
-            </button>
-
-            <button
-              type="button"
-              className="event-toggle"
-              aria-pressed={state.clusterMarkers}
-              onClick={() => dispatch({ type: 'TOGGLE_CLUSTER' })}
-            >
-              <span className="event-toggle__left">Cluster Hotspots</span>
-              <span className="toggle-switch" data-on={state.clusterMarkers} />
-            </button>
-          </>
-        )}
-
-        <button
-          type="button"
-          className="event-toggle"
-          aria-pressed={state.showDuplicates}
-          onClick={() => dispatch({ type: 'TOGGLE_DUPLICATES' })}
-        >
-          <span className="event-toggle__left">Show Duplicates</span>
-          <span className="toggle-switch" data-on={state.showDuplicates} />
-        </button>
-
-        {state.mode === 'match' && (
-          <button
-            type="button"
-            className="event-toggle"
-            aria-pressed={state.showGhost}
-            onClick={() => dispatch({ type: 'TOGGLE_GHOST' })}
-          >
-            <span className="event-toggle__left">Full Route Ghost</span>
-            <span className="toggle-switch" data-on={state.showGhost} />
-          </button>
-        )}
-
-        <button
-          type="button"
-          className="event-toggle"
-          aria-pressed={state.showGrid}
-          onClick={() => dispatch({ type: 'TOGGLE_GRID' })}
-          title="Toggle A1–H8 tactical sector grid (G)"
-        >
-          <span className="event-toggle__left">Sector Grid (G)</span>
-          <span className="toggle-switch" data-on={state.showGrid} />
-        </button>
-
-        <label className="slider-row" style={{ paddingTop: 2 }}>
-          <span style={{ minWidth: 50 }}>Map Dim</span>
-          <input
-            type="range"
-            min={0}
-            max={0.65}
-            step={0.05}
-            value={state.mapDim}
-            onChange={(e) => dispatch({ type: 'SET_MAP_DIM', dim: Number(e.target.value) })}
-          />
-          <span className="mono">{Math.round(state.mapDim * 100)}%</span>
-        </label>
-      </div>
-
-      {state.mode === 'explore' && maxDur > 0 && (
-        <div className="panel-block">
-          <div className="section-label">
-            <span>Match Phase Window</span>
-            <span className="mono">
-              {fmtTime(state.exploreTimeRange[0])}–{fmtTime(state.exploreTimeRange[1])}
+          <span>Inspector</span>
+          {state.zoneRect && (
+            <span className="mono" style={{ color: 'var(--accent-volt)' }}>
+              ZONE
             </span>
-          </div>
-          <div className="split-row">
-            <button
-              type="button"
-              className="split-btn"
-              aria-pressed={
-                state.exploreTimeRange[0] === 0 && state.exploreTimeRange[1] >= maxDur
-              }
-              onClick={() => dispatch({ type: 'SET_EXPLORE_TIME_RANGE', range: [0, maxDur] })}
-            >
-              Full
-            </button>
-            <button
-              type="button"
-              className="split-btn"
-              aria-pressed={
-                state.exploreTimeRange[0] === 0 && state.exploreTimeRange[1] === 180
-              }
-              onClick={() => dispatch({ type: 'SET_EXPLORE_TIME_RANGE', range: [0, 180] })}
-            >
-              0–3m
-            </button>
-            <button
-              type="button"
-              className="split-btn"
-              aria-pressed={
-                state.exploreTimeRange[0] === 480 && state.exploreTimeRange[1] >= maxDur
-              }
-              onClick={() => dispatch({ type: 'SET_EXPLORE_TIME_RANGE', range: [480, maxDur] })}
-            >
-              8m+
-            </button>
-          </div>
-          <label className="slider-row">
-            <span style={{ minWidth: 32 }}>Start</span>
-            <input
-              type="range"
-              min={0}
-              max={maxDur}
-              step={15}
-              value={state.exploreTimeRange[0]}
-              onChange={(e) => {
-                const v = Math.min(Number(e.target.value), state.exploreTimeRange[1]);
-                dispatch({
-                  type: 'SET_EXPLORE_TIME_RANGE',
-                  range: [v, state.exploreTimeRange[1]],
-                });
-              }}
-            />
-          </label>
-          <label className="slider-row">
-            <span style={{ minWidth: 32 }}>End</span>
-            <input
-              type="range"
-              min={0}
-              max={maxDur}
-              step={15}
-              value={state.exploreTimeRange[1]}
-              onChange={(e) => {
-                const v = Math.max(Number(e.target.value), state.exploreTimeRange[0]);
-                dispatch({
-                  type: 'SET_EXPLORE_TIME_RANGE',
-                  range: [state.exploreTimeRange[0], v],
-                });
-              }}
-            />
-          </label>
-        </div>
+          )}
+        </button>
       )}
 
-      <div className="panel-block">
-        <div className="section-label">Heatmap (Gaussian KDE)</div>
-        <div className="heatmap-grid">
-          {HEATMAP_LAYERS.map((layer) => (
+      <aside
+        className={`floating-island right-inspector glass-island ${state.rightOpen ? '' : 'collapsed'}`}
+        aria-label="Telemetry Inspector"
+      >
+        <div className="island-header">
+          <span className="island-title">Telemetry Inspector</span>
+          <button
+            type="button"
+            className="collapse-mini-btn"
+            onClick={() => dispatch({ type: 'TOGGLE_RIGHT_PANEL', open: false })}
+            title="Collapse Inspector"
+          >
+            ›
+          </button>
+        </div>
+
+        <div className="inspector-tabs" role="tablist">
+          {INSPECTOR_TABS.map((tab) => (
             <button
-              key={layer.id}
+              key={tab.id}
               type="button"
-              className="heatmap-btn"
-              aria-pressed={state.heatmap === layer.id}
-              onClick={() => dispatch({ type: 'SET_HEATMAP', layer: layer.id })}
+              role="tab"
+              aria-selected={state.rightTab === tab.id}
+              className={`inspector-tab ${state.rightTab === tab.id ? 'active' : ''}`}
+              onClick={() => dispatch({ type: 'SET_RIGHT_TAB', tab: tab.id })}
             >
-              {layer.label}
+              {tab.label}
+              {tab.id === 'metrics' && state.zoneRect ? ' •' : ''}
             </button>
           ))}
         </div>
 
-        {state.heatmap !== 'off' && (
-          <>
-            {state.heatmap === 'traffic' && (
-              <div className="split-row" aria-label="Traffic actor split">
-                {(['both', 'human', 'bot'] as const).map((sp) => (
+        <div className="inspector-body">
+          {state.rightTab === 'layers' && (
+            <>
+              <div className="panel-section">
+                <div className="section-label">Discrete Markers</div>
+
+                <label className="toggle-row">
+                  <span>
+                    <strong style={{ color: '#FF1744', marginRight: 6 }}>✕</strong>Kills
+                  </span>
                   <button
-                    key={sp}
                     type="button"
-                    className="split-btn"
-                    aria-pressed={state.heatmapOpts.actorSplit === sp}
-                    onClick={() => dispatch({ type: 'SET_HEATMAP_OPTS', opts: { actorSplit: sp } })}
-                  >
-                    {sp}
-                  </button>
-                ))}
+                    className={`switch ${state.eventToggles.K ? 'on' : ''}`}
+                    aria-pressed={state.eventToggles.K}
+                    onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'K' })}
+                  />
+                </label>
+
+                <label className="toggle-row">
+                  <span>
+                    <strong style={{ color: '#FF6D00', marginRight: 6 }}>●</strong>Deaths
+                  </span>
+                  <button
+                    type="button"
+                    className={`switch ${state.eventToggles.D ? 'on' : ''}`}
+                    aria-pressed={state.eventToggles.D}
+                    onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'D' })}
+                  />
+                </label>
+
+                <label className="toggle-row">
+                  <span>
+                    <strong style={{ color: '#E040FB', marginRight: 6 }}>⚡</strong>Storm Deaths
+                  </span>
+                  <button
+                    type="button"
+                    className={`switch ${state.eventToggles.S ? 'on' : ''}`}
+                    aria-pressed={state.eventToggles.S}
+                    onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'S' })}
+                  />
+                </label>
+
+                <label className="toggle-row">
+                  <span>
+                    <strong style={{ color: '#69F0AE', marginRight: 6 }}>◆</strong>Loot Pickups
+                  </span>
+                  <button
+                    type="button"
+                    className={`switch ${state.eventToggles.L ? 'on' : ''}`}
+                    aria-pressed={state.eventToggles.L}
+                    onClick={() => dispatch({ type: 'TOGGLE_EVENT', key: 'L' })}
+                  />
+                </label>
               </div>
-            )}
 
-            <label className="slider-row">
-              <span style={{ minWidth: 46 }}>Alpha</span>
-              <input
-                type="range"
-                min={0.1}
-                max={0.65}
-                step={0.05}
-                value={state.heatmapOpts.opacity}
-                onChange={(e) =>
-                  dispatch({ type: 'SET_HEATMAP_OPTS', opts: { opacity: Number(e.target.value) } })
-                }
-              />
-              <span className="mono">{Math.round(state.heatmapOpts.opacity * 100)}%</span>
-            </label>
+              <div className="panel-section">
+                <div className="section-label">Overlay Options</div>
 
-            <label className="slider-row">
-              <span style={{ minWidth: 46 }}>Sigma</span>
-              <input
-                type="range"
-                min={6}
-                max={32}
-                step={2}
-                value={state.heatmapOpts.radius}
-                onChange={(e) =>
-                  dispatch({ type: 'SET_HEATMAP_OPTS', opts: { radius: Number(e.target.value) } })
-                }
-              />
-              <span className="mono">{state.heatmapOpts.radius}px</span>
-            </label>
-          </>
-        )}
-      </div>
+                {state.mode === 'explore' && (
+                  <>
+                    <label className="toggle-row">
+                      <span>Sample Paths (20)</span>
+                      <button
+                        type="button"
+                        className={`switch ${state.exploreShowPaths ? 'on' : ''}`}
+                        aria-pressed={state.exploreShowPaths}
+                        onClick={() => dispatch({ type: 'TOGGLE_EXPLORE_PATHS' })}
+                      />
+                    </label>
+                    <label className="toggle-row">
+                      <span>Cluster Hotspots</span>
+                      <button
+                        type="button"
+                        className={`switch ${state.clusterMarkers ? 'on' : ''}`}
+                        aria-pressed={state.clusterMarkers}
+                        onClick={() => dispatch({ type: 'TOGGLE_CLUSTER' })}
+                      />
+                    </label>
+                  </>
+                )}
 
-      {state.mode === 'match' && activeMatch && (
-        <>
-          <div className="panel-block">
-            <div className="section-label">
-              <span>Roster ({activeMatch.players.length})</span>
-              {state.selectedPlayerUid && (
-                <button
-                  type="button"
-                  className="sort-select"
-                  onClick={() => dispatch({ type: 'SELECT_PLAYER', uid: null })}
-                >
-                  All
-                </button>
-              )}
-            </div>
-            <div className="roster-list">
-              {activeMatch.players.map((p) => {
-                const deathEv = getPlayerDeathEvent(p);
-                const dead = deathEv !== null && deathEv[0] <= state.playback.t;
-                const kills = p.ev.filter((e) => (e[3] === 'K' || e[3] === 'BK') && e[4] === 0).length;
-                const loot = p.ev.filter((e) => e[3] === 'L' && e[4] === 0).length;
-                return (
-                  <button
-                    key={p.uid}
-                    type="button"
-                    className="roster-item"
-                    aria-pressed={state.selectedPlayerUid === p.uid}
-                    onClick={() => dispatch({ type: 'SELECT_PLAYER', uid: p.uid })}
-                  >
-                    <span
-                      className="actor-chip__dot"
-                      style={{ opacity: 1, background: p.bot ? '#FFA726' : '#00E5FF' }}
-                    />
-                    <span className="mono" style={{ flex: 1, textAlign: 'left', fontSize: 11 }}>
-                      {p.bot ? `Bot ${p.uid}` : p.uid.slice(0, 8)}
-                    </span>
-                    <span className="mono" style={{ fontSize: 10, color: '#94a3b8' }}>
-                      {kills}K·{loot}L
-                    </span>
-                    <span className={`status-badge ${dead ? 'status-badge--kia' : 'status-badge--live'}`}>
-                      {dead ? (deathEv?.[3] === 'S' ? 'STORM' : 'KIA') : 'LIVE'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="panel-block">
-            <div className="section-label">
-              <span>Combat Feed</span>
-              <span className="mono">
-                {activeFeedCount}/{timelineEvents.list.length}
-              </span>
-            </div>
-            <div className="feed-list">
-              {timelineEvents.list.length === 0 ? (
-                <div style={{ fontSize: 11, color: '#64748b' }}>No combat events</div>
-              ) : (
-                timelineEvents.list.map((ev, idx) => {
-                  const passed = idx < activeFeedCount;
-                  return (
+                {state.mode === 'match' && (
+                  <label className="toggle-row">
+                    <span>Full Ghost Trails</span>
                     <button
-                      key={`${ev.uid}-${ev.t}-${idx}`}
                       type="button"
-                      className={`feed-item ${passed ? 'feed-item--active' : ''}`}
-                      onClick={() =>
-                        dispatch({
-                          type: 'SET_PLAYBACK',
-                          playback: { t: ev.t, playing: false },
-                        })
-                      }
-                    >
-                      <span className="mono" style={{ color: '#00E5FF', fontSize: 10 }}>
-                        {fmtTime(ev.t)}
-                      </span>
-                      <span style={{ flex: 1, textAlign: 'left', fontSize: 11 }}>
-                        {EVENT_LABELS[ev.code]}
-                      </span>
-                      <span className="mono" style={{ fontSize: 10, color: '#64748b' }}>
-                        {ev.bot ? `B:${ev.uid}` : ev.uid.slice(0, 6)}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </>
-      )}
+                      className={`switch ${state.showGhost ? 'on' : ''}`}
+                      aria-pressed={state.showGhost}
+                      onClick={() => dispatch({ type: 'TOGGLE_GHOST' })}
+                    />
+                  </label>
+                )}
 
-      <div className="panel-block">
-        <div className="section-label">
-          {state.mode === 'match' ? 'Match Stats' : 'Visible Stats'}
+                <label className="toggle-row">
+                  <span>Show Duplicates</span>
+                  <button
+                    type="button"
+                    className={`switch ${state.showDuplicates ? 'on' : ''}`}
+                    aria-pressed={state.showDuplicates}
+                    onClick={() => dispatch({ type: 'TOGGLE_DUPLICATES' })}
+                  />
+                </label>
+
+                <label className="toggle-row">
+                  <span>Sector Grid (G)</span>
+                  <button
+                    type="button"
+                    className={`switch ${state.showGrid ? 'on' : ''}`}
+                    aria-pressed={state.showGrid}
+                    onClick={() => dispatch({ type: 'TOGGLE_GRID' })}
+                  />
+                </label>
+
+                <div className="slider-row">
+                  <span>Map Dim</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.75}
+                    step={0.05}
+                    value={state.mapDim}
+                    onChange={(e) => dispatch({ type: 'SET_MAP_DIM', dim: Number(e.target.value) })}
+                  />
+                  <span className="mono">{Math.round(state.mapDim * 100)}%</span>
+                </div>
+              </div>
+
+              {state.mode === 'explore' && (
+                <>
+                  <div className="panel-section">
+                    <div className="section-label">Gaussian KDE Heatmap</div>
+                    <div className="heatmap-grid">
+                      {HEATMAP_LAYERS.map((hl) => (
+                        <button
+                          key={hl.id}
+                          type="button"
+                          className={`heatmap-btn ${state.heatmap === hl.id ? 'active' : ''}`}
+                          onClick={() => dispatch({ type: 'SET_HEATMAP', layer: hl.id })}
+                        >
+                          {hl.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {state.heatmap !== 'off' && (
+                      <>
+                        <div className="slider-row">
+                          <span>Alpha</span>
+                          <input
+                            type="range"
+                            min={0.15}
+                            max={1}
+                            step={0.05}
+                            value={state.heatmapOpts.opacity}
+                            onChange={(e) =>
+                              dispatch({
+                                type: 'SET_HEATMAP_OPTS',
+                                opts: { opacity: Number(e.target.value) },
+                              })
+                            }
+                          />
+                          <span className="mono">{Math.round(state.heatmapOpts.opacity * 100)}%</span>
+                        </div>
+                        <div className="slider-row">
+                          <span>Sigma</span>
+                          <input
+                            type="range"
+                            min={6}
+                            max={36}
+                            step={2}
+                            value={state.heatmapOpts.radius}
+                            onChange={(e) =>
+                              dispatch({
+                                type: 'SET_HEATMAP_OPTS',
+                                opts: { radius: Number(e.target.value) },
+                              })
+                            }
+                          />
+                          <span className="mono">{state.heatmapOpts.radius}px</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="panel-section">
+                    <div className="section-label">
+                      <span>Phase Window</span>
+                      <span className="mono">
+                        {fmtTime(state.exploreTimeRange[0])}–{fmtTime(state.exploreTimeRange[1])}
+                      </span>
+                    </div>
+                    <div className="chip-row" style={{ marginBottom: 6 }}>
+                      <button
+                        type="button"
+                        className={`chip ${state.exploreTimeRange[0] === 0 && state.exploreTimeRange[1] >= maxDur ? 'active' : ''}`}
+                        onClick={() =>
+                          dispatch({ type: 'SET_EXPLORE_TIME_RANGE', range: [0, maxDur] })
+                        }
+                      >
+                        Full
+                      </button>
+                      <button
+                        type="button"
+                        className={`chip ${state.exploreTimeRange[0] === 0 && state.exploreTimeRange[1] === Math.min(180, maxDur) ? 'active' : ''}`}
+                        onClick={() =>
+                          dispatch({
+                            type: 'SET_EXPLORE_TIME_RANGE',
+                            range: [0, Math.min(180, maxDur)],
+                          })
+                        }
+                      >
+                        0–3m
+                      </button>
+                      <button
+                        type="button"
+                        className={`chip ${state.exploreTimeRange[0] >= Math.min(180, maxDur - 1) ? 'active' : ''}`}
+                        onClick={() =>
+                          dispatch({
+                            type: 'SET_EXPLORE_TIME_RANGE',
+                            range: [Math.min(180, maxDur - 1), maxDur],
+                          })
+                        }
+                      >
+                        3m+
+                      </button>
+                    </div>
+                    <div className="slider-row">
+                      <span>Start</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={maxDur}
+                        step={30}
+                        value={state.exploreTimeRange[0]}
+                        onChange={(e) => {
+                          const v = Math.min(Number(e.target.value), state.exploreTimeRange[1] - 30);
+                          dispatch({
+                            type: 'SET_EXPLORE_TIME_RANGE',
+                            range: [Math.max(0, v), state.exploreTimeRange[1]],
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="slider-row">
+                      <span>End</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={maxDur}
+                        step={30}
+                        value={state.exploreTimeRange[1]}
+                        onChange={(e) => {
+                          const v = Math.max(Number(e.target.value), state.exploreTimeRange[0] + 30);
+                          dispatch({
+                            type: 'SET_EXPLORE_TIME_RANGE',
+                            range: [state.exploreTimeRange[0], Math.min(maxDur, v)],
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {state.rightTab === 'metrics' && (
+            <>
+              <div className="panel-section">
+                <div className="section-label">
+                  <span>Spatial Zone Box</span>
+                  {zoneStats && (
+                    <button
+                      type="button"
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: 'var(--accent-volt)',
+                        fontSize: 10,
+                      }}
+                      onClick={() => dispatch({ type: 'SET_ZONE_RECT', zone: null })}
+                    >
+                      Clear Zone
+                    </button>
+                  )}
+                </div>
+
+                {!zoneStats ? (
+                  <div className="zone-callout">
+                    Activate <strong style={{ color: 'var(--accent-volt)' }}>Zone (Z)</strong> in the
+                    command bar or hold <strong>Shift + Drag</strong> anywhere over a POI to compute
+                    exact Kill, Storm, and Loot:Kill ratios inside that region.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="stats-grid">
+                      <div className="stat-card">
+                        <div className="stat-val volt">{zoneStats.lootToKill}</div>
+                        <div className="stat-lbl">Loot : Kill Ratio</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-val">{zoneStats.matches}</div>
+                        <div className="stat-lbl">Zone Matches</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-val" style={{ color: '#ff526f' }}>
+                          {zoneStats.kills.toLocaleString()}
+                        </div>
+                        <div className="stat-lbl">Zone Kills</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-val" style={{ color: '#69f0ae' }}>
+                          {zoneStats.loot.toLocaleString()}
+                        </div>
+                        <div className="stat-lbl">Zone Loot</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-val" style={{ color: '#ff9040' }}>
+                          {zoneStats.deaths.toLocaleString()}
+                        </div>
+                        <div className="stat-lbl">Zone Deaths</div>
+                      </div>
+                      <div className="stat-card">
+                        <div className="stat-val" style={{ color: '#e040fb' }}>
+                          {zoneStats.storm.toLocaleString()}
+                        </div>
+                        <div className="stat-lbl">Zone Storm</div>
+                      </div>
+                    </div>
+
+                    {zoneStats.topMatchId && state.mode === 'explore' && (
+                      <button
+                        type="button"
+                        className="preset-pill-btn active"
+                        style={{ justifyContent: 'center', width: '100%' }}
+                        onClick={() => {
+                          const m = matchLookup.get(zoneStats.topMatchId!);
+                          if (m) {
+                            dispatch({ type: 'SELECT_MATCH', matchId: m.id, dur: m.dur });
+                          }
+                        }}
+                      >
+                        Inspect Top Zone Match ({zoneStats.topMatchId.slice(0, 8)})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="panel-section">
+                <div className="section-label">
+                  <span>{state.mode === 'match' ? 'Match Totals' : 'Filtered Totals'}</span>
+                </div>
+                <div className="stats-grid">
+                  <div className="stat-card">
+                    <div className="stat-val">
+                      <AnimatedNumber value={stats.primaryVal} suffix={stats.primarySuffix} />
+                    </div>
+                    <div className="stat-lbl">{stats.primaryLabel}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-val">
+                      <AnimatedNumber value={stats.avgVal} suffix={stats.avgSuffix} />
+                    </div>
+                    <div className="stat-lbl">{stats.avgLabel}</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-val" style={{ color: '#ff526f' }}>
+                      <AnimatedNumber value={stats.kills} />
+                    </div>
+                    <div className="stat-lbl">Kills</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-val" style={{ color: '#ff9040' }}>
+                      <AnimatedNumber value={stats.deaths} />
+                    </div>
+                    <div className="stat-lbl">Deaths</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-val" style={{ color: '#e040fb' }}>
+                      <AnimatedNumber value={stats.storm} />
+                    </div>
+                    <div className="stat-lbl">Storm</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-val" style={{ color: '#69f0ae' }}>
+                      <AnimatedNumber value={stats.loot} />
+                    </div>
+                    <div className="stat-lbl">Loot</div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {state.rightTab === 'match' && (
+            <>
+              <div className="panel-section">
+                <div className="section-label">Path Legend</div>
+                <div style={{ display: 'flex', gap: 14, fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 16,
+                        height: 2.5,
+                        background: '#00E5FF',
+                        borderRadius: 2,
+                      }}
+                    />
+                    <span>Human</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: 16,
+                        height: 2,
+                        background: '#FFA726',
+                        borderRadius: 2,
+                      }}
+                    />
+                    <span>Bot</span>
+                  </div>
+                </div>
+              </div>
+
+              {!activeMatch ? (
+                <div className="panel-section">
+                  <div className="zone-callout">
+                    Select any match from the left <strong>Match Vault</strong> (or click a preset)
+                    to view live player trajectories, roster elimination status, and the combat kill feed.
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="panel-section">
+                    <div className="section-label">
+                      <span>Roster ({activeMatch.players.length})</span>
+                      {state.selectedPlayerUid && (
+                        <button
+                          type="button"
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: 'var(--accent-primary)',
+                            fontSize: 10,
+                          }}
+                          onClick={() => dispatch({ type: 'SELECT_PLAYER', uid: null })}
+                        >
+                          Clear Focus
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ maxHeight: 190, overflowY: 'auto' }}>
+                      {activeMatch.players.map((p) => {
+                        const deathEv = getPlayerDeathEvent(p);
+                        const isDeadNow =
+                          state.mode === 'match' && deathEv !== null && deathEv[0] <= state.playback.t;
+                        const kills = p.ev.filter((e) => e[3] === 'K' || e[3] === 'BK').length;
+                        const isSel = state.selectedPlayerUid === p.uid;
+                        return (
+                          <div
+                            key={p.uid}
+                            className={`player-row ${isSel ? 'selected' : ''}`}
+                            onClick={() =>
+                              dispatch({ type: 'SELECT_PLAYER', uid: isSel ? null : p.uid })
+                            }
+                            title="Click to isolate player trajectory"
+                          >
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span
+                                className="dot-indicator"
+                                style={{
+                                  background: isDeadNow
+                                    ? '#64748b'
+                                    : p.bot
+                                      ? '#FFA726'
+                                      : '#00E5FF',
+                                }}
+                              />
+                              <span className="mono" style={{ opacity: isDeadNow ? 0.55 : 1 }}>
+                                {p.bot ? `Bot ${p.uid}` : p.uid.slice(0, 8)}
+                              </span>
+                            </span>
+                            <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                              {kills > 0 ? `${kills}K · ` : ''}
+                              {deathEv ? `${deathEv[3]}@${fmtTime(deathEv[0])}` : 'Alive'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="panel-section">
+                    <div className="section-label">
+                      <span>Kill &amp; Storm Feed</span>
+                      <span className="mono">{activeFeedCount}</span>
+                    </div>
+                    <div style={{ maxHeight: 210, overflowY: 'auto' }}>
+                      {timelineEvents.list.slice(0, activeFeedCount).map((e, idx) => (
+                        <div
+                          key={`${e.uid}-${e.t}-${idx}`}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            padding: '3px 2px',
+                            fontSize: 10.5,
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          <span className="mono" style={{ color: 'var(--text-muted)' }}>
+                            {fmtTime(e.t)}
+                          </span>
+                          <span>{EVENT_LABELS[e.code]}</span>
+                          <span className="mono" style={{ color: e.bot ? '#FFA726' : '#00E5FF' }}>
+                            {e.bot ? `B:${e.uid}` : e.uid.slice(0, 6)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
         </div>
-        <div className="stat-grid">
-          <div className="stat-card">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.primaryVal} suffix={stats.primarySuffix} />
-            </span>
-            <span className="stat-card__label">{stats.primaryLabel}</span>
-          </div>
-          <div className="stat-card">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.avgVal} suffix={stats.avgSuffix} />
-            </span>
-            <span className="stat-card__label">{stats.avgLabel}</span>
-          </div>
-          <div className="stat-card stat-card--kills">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.kills} />
-            </span>
-            <span className="stat-card__label">Kills</span>
-          </div>
-          <div className="stat-card stat-card--kills">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.deaths} />
-            </span>
-            <span className="stat-card__label">Deaths</span>
-          </div>
-          <div className="stat-card stat-card--storm">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.storm} />
-            </span>
-            <span className="stat-card__label">Storm</span>
-          </div>
-          <div className="stat-card stat-card--loot">
-            <span className="stat-card__value">
-              <AnimatedNumber value={stats.loot} />
-            </span>
-            <span className="stat-card__label">Loot</span>
-          </div>
-        </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

@@ -2,7 +2,7 @@ import { rdpSimplifyPath, upperBound } from '../dsa/BinaryTimeline';
 import { getPlayerDeathTime, positionAtTime } from '../lib/interp';
 import { uvToScreen, ViewportFit } from '../lib/mapping';
 import { THEME } from '../lib/theme';
-import { PlayerData } from '../types';
+import { PlayerData, ProjectionMode } from '../types';
 
 const timesCache = new WeakMap<PlayerData, Float64Array>();
 const rdpCache = new WeakMap<PlayerData, Map<string, [number, number, number][]>>();
@@ -23,7 +23,6 @@ function getSimplifiedSlice(
   eps: number
 ): [number, number, number][] {
   if (endIdx <= 2 || eps <= 0) return player.path.slice(0, endIdx);
-  // Quantize eps key to avoid cache thrashing on smooth zoom
   const key = `${endIdx}:${eps.toFixed(4)}`;
   let map = rdpCache.get(player);
   if (!map) {
@@ -89,7 +88,8 @@ export function renderPaths(
   showBots: boolean,
   showGhost: boolean,
   selectedPlayerUid: string | null,
-  alphaMultiplier = 1.0
+  alphaMultiplier = 1.0,
+  projection: ProjectionMode = '2d'
 ): void {
   const ordered = [
     ...players.filter((p) => p.bot && p.uid !== selectedPlayerUid),
@@ -113,7 +113,7 @@ export function renderPaths(
     if (showGhost && currentT !== null && deathEnd >= 2) {
       const ghostPath = getSimplifiedSlice(player, deathEnd, rdpEps);
       const ghostPts: [number, number][] = ghostPath.map(([, u, v]) => {
-        const { sx, sy } = uvToScreen(u, v, fit, zoom, panX, panY);
+        const { sx, sy } = uvToScreen(u, v, fit, zoom, panX, panY, projection);
         return [sx, sy];
       });
       strokePath(
@@ -131,14 +131,14 @@ export function renderPaths(
     const activePath = getSimplifiedSlice(player, activeEnd, rdpEps);
 
     const pts: [number, number][] = activePath.map(([, u, v]) => {
-      const { sx, sy } = uvToScreen(u, v, fit, zoom, panX, panY);
+      const { sx, sy } = uvToScreen(u, v, fit, zoom, panX, panY, projection);
       return [sx, sy];
     });
 
     if (currentT !== null && activeEnd > 0) {
       const interpUv = positionAtTime(player.path, limitT);
       if (interpUv) {
-        const { sx, sy } = uvToScreen(interpUv[0], interpUv[1], fit, zoom, panX, panY);
+        const { sx, sy } = uvToScreen(interpUv[0], interpUv[1], fit, zoom, panX, panY, projection);
         pts.push([sx, sy]);
       }
     }

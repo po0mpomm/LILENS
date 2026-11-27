@@ -1,4 +1,4 @@
-import { AppState, HeatmapLayer, Mode } from '../types';
+import { AppState, HeatmapLayer, Mode, ProjectionMode } from '../types';
 
 const VALID_LAYERS = new Set<HeatmapLayer>(['off', 'traffic', 'kill', 'death', 'storm', 'loot']);
 
@@ -14,6 +14,7 @@ export function serializeStateToQuery(state: AppState): string {
     }
   }
   if (state.heatmap !== 'off') params.set('layer', state.heatmap);
+  if (state.projection === 'iso') params.set('proj', 'iso');
   if (!state.actors.humans || !state.actors.bots) {
     params.set('actors', `${state.actors.humans ? 'h' : ''}${state.actors.bots ? 'b' : ''}` || 'none');
   }
@@ -59,6 +60,11 @@ export function parseStateFromQuery(search: string): Partial<AppState> {
   const layerParam = params.get('layer') as HeatmapLayer | null;
   if (layerParam && VALID_LAYERS.has(layerParam)) {
     result.heatmap = layerParam;
+  }
+
+  const projParam = params.get('proj');
+  if (projParam === 'iso' || projParam === '2d') {
+    result.projection = projParam as ProjectionMode;
   }
 
   const actorsParam = params.get('actors');

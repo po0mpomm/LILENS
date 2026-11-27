@@ -1,6 +1,6 @@
 import { eventCategory } from '../lib/theme';
 import { ViewportFit, uvToScreen } from '../lib/mapping';
-import { AggregateEvent, EventCode } from '../types';
+import { AggregateEvent, EventCode, ProjectionMode } from '../types';
 
 export interface ClusteredSingle {
   kind: 'single';
@@ -26,8 +26,9 @@ export interface ClusteredGroup {
 export type RenderClusterItem = ClusteredSingle | ClusteredGroup;
 
 /**
- * Zoom-adaptive screen-space grid clustering over pre-culled visible event indices.
- * Runs in O(V) where V = visible items in viewport from R-Tree query.
+ * Non-overlapping greedy spatial radius-merge clustering over R-Tree culled events.
+ * Guarantees minimum pixel separation between cluster centers so badges NEVER overlap
+ * and map landmarks remain clearly readable.
  */
 export function clusterVisibleEvents(
   events: AggregateEvent[],
@@ -36,20 +37,23 @@ export function clusterVisibleEvents(
   zoom: number,
   panX: number,
   panY: number,
-  cellSizePx = 22,
-  enableClustering = true
+  minRadiusPx = 46,
+  enableClustering = true,
+  projection: ProjectionMode = '2d'
 ): RenderClusterItem[] {
   if (!enableClustering || zoom >= 4.5) {
     const out: RenderClusterItem[] = [];
     for (const idx of visibleIndices) {
       const ev = events[idx];
-      const { sx, sy } = uvToScreen(ev.u, ev.v, fit, zoom, panX, panY);
+      const { sx, sy } = uvToScreen(ev.u, ev.v, fit, zoom, panX, panY, projection);
       out.push({ kind: 'single', index: idx, sx, sy, ev });
     }
     return out;
   }
 
-  interface Bucket {
+  interface ClusterNode {
+    anchorSx: number;
+    anchorSy: number;
     sumSx: number;
     sumSy: number;
     sumU: number;
@@ -58,20 +62,47 @@ export function clusterVisibleEvents(
     counts: { K: number; D: number; S: number; L: number };
   }
 
-  const buckets = new Map<number, Bucket>();
-  const invCell = 1 / cellSizePx;
+  const cell = minRadiusPx;
+  const grid = new Map<number, ClusterNode[]>();
+  const nodes: ClusterNode[] = [];
+  const rSq = minRadiusPx * minRadiusPx;
 
   for (const idx of visibleIndices) {
     const ev = events[idx];
-    const { sx, sy } = uvToScreen(ev.u, ev.v, fit, zoom, panX, panY);
-    const gx = Math.floor(sx * invCell) + 2048;
-    const gy = Math.floor(sy * invCell) + 2048;
-    const key = (gx << 16) ^ gy;
-
+    const { sx, sy } = uvToScreen(ev.u, ev.v, fit, zoom, panX, panY, projection);
+    const gx = Math.floor(sx / cell) + 1024;
+    const gy = Math.floor(sy / cell) + 1024;
     const cat = eventCategory(ev.code as EventCode);
-    let b = buckets.get(key);
-    if (!b) {
-      b = {
+
+    let merged: ClusterNode | null = null;
+    let bestDSq = rSq;
+
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = grid.get(((gx + dx) << 16) ^ (gy + dy));
+        if (!list) continue;
+        for (const c of list) {
+          const ddx = c.anchorSx - sx;
+          const ddy = c.anchorSy - sy;
+          const d2 = ddx * ddx + ddy * ddy;
+          if (d2 <= bestDSq) {
+            bestDSq = d2;
+            merged = c;
+          }
+        }
+      }
+    }
+
+    if (merged) {
+      merged.sumSx += sx;
+      merged.sumSy += sy;
+      merged.sumU += ev.u;
+      merged.sumV += ev.v;
+      merged.counts[cat] += 1;
+    } else {
+      const node: ClusterNode = {
+        anchorSx: sx,
+        anchorSy: sy,
         sumSx: sx,
         sumSy: sy,
         sumU: ev.u,
@@ -79,20 +110,56 @@ export function clusterVisibleEvents(
         firstIdx: idx,
         counts: { K: 0, D: 0, S: 0, L: 0 },
       };
-      b.counts[cat] = 1;
-      buckets.set(key, b);
-    } else {
-      b.sumSx += sx;
-      b.sumSy += sy;
-      b.sumU += ev.u;
-      b.sumV += ev.v;
-      b.counts[cat] += 1;
+      node.counts[cat] = 1;
+      nodes.push(node);
+      const key = (gx << 16) ^ gy;
+      const arr = grid.get(key);
+      if (arr) arr.push(node);
+      else grid.set(key, [node]);
     }
   }
 
+  const getCount = (n: ClusterNode) => n.counts.K + n.counts.D + n.counts.S + n.counts.L;
+  let separated = nodes;
+  let mergedAny = true;
+  while (mergedAny) {
+    mergedAny = false;
+    separated.sort((a, b) => getCount(b) - getCount(a));
+    const kept: ClusterNode[] = [];
+    for (const n of separated) {
+      const nCount = getCount(n);
+      const nx = n.sumSx / nCount;
+      const ny = n.sumSy / nCount;
+      let target: ClusterNode | null = null;
+      for (const k of kept) {
+        const kCount = getCount(k);
+        const kx = k.sumSx / kCount;
+        const ky = k.sumSy / kCount;
+        if (Math.hypot(kx - nx, ky - ny) < minRadiusPx) {
+          target = k;
+          break;
+        }
+      }
+      if (target) {
+        target.sumSx += n.sumSx;
+        target.sumSy += n.sumSy;
+        target.sumU += n.sumU;
+        target.sumV += n.sumV;
+        target.counts.K += n.counts.K;
+        target.counts.D += n.counts.D;
+        target.counts.S += n.counts.S;
+        target.counts.L += n.counts.L;
+        mergedAny = true;
+      } else {
+        kept.push(n);
+      }
+    }
+    separated = kept;
+  }
+
   const out: RenderClusterItem[] = [];
-  for (const b of buckets.values()) {
-    const total = b.counts.K + b.counts.D + b.counts.S + b.counts.L;
+  for (const b of separated) {
+    const total = getCount(b);
     if (total === 1) {
       const ev = events[b.firstIdx];
       out.push({
@@ -103,9 +170,8 @@ export function clusterVisibleEvents(
         ev,
       });
     } else {
-      // Prioritize Storm/Kills/Deaths visibility when picking dominant category
       let dominant: 'K' | 'D' | 'S' | 'L' = 'L';
-      if (b.counts.S > 0 && b.counts.S >= b.counts.K * 0.25) dominant = 'S';
+      if (b.counts.S > 0 && b.counts.S >= b.counts.K * 0.2) dominant = 'S';
       else if (b.counts.K >= b.counts.D && b.counts.K >= b.counts.L * 0.35) dominant = 'K';
       else if (b.counts.D >= b.counts.L * 0.35) dominant = 'D';
 

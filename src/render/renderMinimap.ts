@@ -1,10 +1,29 @@
-import { ViewportFit } from '../lib/mapping';
+import { ISO_ANGLE, ISO_TILT, ViewportFit } from '../lib/mapping';
+import { ProjectionMode } from '../types';
 
 const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
+/** Apply the shared 2D / 2.5D Isometric affine transform centered on the current map rect. */
+export function applyMapProjection(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  projection: ProjectionMode = '2d'
+): void {
+  if (projection !== 'iso') return;
+  const cx = x + w * 0.5;
+  const cy = y + h * 0.5;
+  ctx.translate(cx, cy);
+  ctx.scale(1, ISO_TILT);
+  ctx.rotate(ISO_ANGLE);
+  ctx.translate(-cx, -cy);
+}
+
 /**
  * Layer 1: Draw the minimap image, optional contrast dimmer, optional 8x8 tactical sector grid,
- * and subtle HUD corner brackets framing the map perimeter.
+ * and subtle HUD corner brackets framing the map perimeter (supports 2D & 2.5D Isometric).
  */
 export function renderMinimap(
   ctx: CanvasRenderingContext2D,
@@ -14,7 +33,8 @@ export function renderMinimap(
   panX: number,
   panY: number,
   mapDim = 0,
-  showGrid = false
+  showGrid = false,
+  projection: ProjectionMode = '2d'
 ): void {
   const x = fit.baseX + panX;
   const y = fit.baseY + panY;
@@ -22,12 +42,26 @@ export function renderMinimap(
   const h = fit.drawnH * zoom;
 
   ctx.save();
+  applyMapProjection(ctx, x, y, w, h, projection);
+
+  if (projection === 'iso') {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 229, 255, 0.22)';
+    ctx.shadowBlur = 32;
+    ctx.fillStyle = '#060a14';
+    ctx.fillRect(x + 6, y + 12, w, h);
+    ctx.restore();
+
+    ctx.fillStyle = 'rgba(210, 255, 0, 0.06)';
+    ctx.fillRect(x + 3, y + 6, w, h);
+  }
+
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, x, y, w, h);
 
   if (mapDim > 0) {
-    ctx.fillStyle = `rgba(6, 9, 16, ${Math.min(0.75, mapDim)})`;
+    ctx.fillStyle = `rgba(5, 7, 13, ${Math.min(0.78, mapDim)})`;
     ctx.fillRect(x, y, w, h);
   }
 
@@ -35,7 +69,7 @@ export function renderMinimap(
     const sectors = 8;
     const cellW = w / sectors;
     const cellH = h / sectors;
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.16)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 1; i < sectors; i++) {
@@ -47,7 +81,7 @@ export function renderMinimap(
     ctx.stroke();
 
     ctx.font = '600 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = 'rgba(0, 229, 255, 0.42)';
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.45)';
     ctx.textBaseline = 'top';
     for (let c = 0; c < sectors; c++) {
       for (let r = 0; r < sectors; r++) {
@@ -56,13 +90,13 @@ export function renderMinimap(
     }
   }
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.strokeStyle = projection === 'iso' ? 'rgba(210, 255, 0, 0.22)' : 'rgba(255, 255, 255, 0.09)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, w, h);
 
-  const b = 12;
-  ctx.strokeStyle = 'rgba(0, 229, 255, 0.45)';
-  ctx.lineWidth = 1.5;
+  const b = 14;
+  ctx.strokeStyle = projection === 'iso' ? 'rgba(210, 255, 0, 0.72)' : 'rgba(0, 229, 255, 0.55)';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(x, y + b);
   ctx.lineTo(x, y);

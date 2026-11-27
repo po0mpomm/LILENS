@@ -4,11 +4,26 @@ export type EventCode = 'K' | 'BK' | 'D' | 'BD' | 'S' | 'L';
 
 export type Mode = 'explore' | 'match';
 
+export type ProjectionMode = '2d' | 'iso';
+
+export type CanvasTool = 'pan' | 'zone' | 'ruler';
+
+export type RightTab = 'layers' | 'metrics' | 'match';
+
+export type DesignerPreset = 'storm_traps' | 'kill_chokes' | 'safe_loot' | 'rare_2h' | 'bot_swarm';
+
 export type HeatmapLayer = 'off' | 'traffic' | 'kill' | 'death' | 'storm' | 'loot';
 
 export type SortOrder = 'date' | 'dur' | 'kills';
 
 export type MatchQuickFilter = 'all' | 'bots' | 'bot_only' | 'multi_human' | 'storm';
+
+export interface ZoneRect {
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
 
 export interface MapInfo {
   image: string;
@@ -95,6 +110,8 @@ export interface HeatmapData {
 export interface HitMarker {
   sx: number;
   sy: number;
+  baseSx?: number;
+  baseSy?: number;
   u: number;
   v: number;
   t: number;
@@ -103,11 +120,16 @@ export interface HitMarker {
   isDup: boolean;
   matchId: string;
   uid?: string;
-  clusterCount?: number;
 }
 
 export interface AppState {
   mode: Mode;
+  projection: ProjectionMode;
+  activeTool: CanvasTool;
+  leftOpen: boolean;
+  rightOpen: boolean;
+  rightTab: RightTab;
+  zoneRect: ZoneRect | null;
   map: MapId;
   dates: string[];
   matchId: string | null;
@@ -122,7 +144,7 @@ export interface AppState {
   clusterMarkers: boolean;
   exploreShowPaths: boolean;
   showGrid: boolean;
-  mapDim: number; // 0.0 - 0.65
+  mapDim: number;
   exploreTimeRange: [number, number];
   heatmap: HeatmapLayer;
   heatmapOpts: {
@@ -130,7 +152,6 @@ export interface AppState {
     radius: number;
     actorSplit: 'human' | 'bot' | 'both';
   };
-  rulerActive: boolean;
   view: { zoom: number; panX: number; panY: number };
   playback: { t: number; playing: boolean; speed: number; loop: boolean };
 }

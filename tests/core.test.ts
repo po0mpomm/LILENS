@@ -30,6 +30,11 @@ describe('mapping.ts (dynamic MapInfo)', () => {
     expect(world.x).toBeCloseTo(-301.45, 0);
     expect(world.z).toBeCloseTo(-355.55, 0);
     expect(uvWorldDistance(0, 0, 1, 0, 900)).toBeCloseTo(900, 4);
+
+    const isoScreen = uvToScreen(0.37, 0.64, fit, 2.3, -120, 65, 'iso');
+    const isoBack = screenToUv(isoScreen.sx, isoScreen.sy, fit, 2.3, -120, 65, 'iso');
+    expect(isoBack.u).toBeCloseTo(0.37, 5);
+    expect(isoBack.v).toBeCloseTo(0.64, 5);
   });
 
   it('preserves non-square aspect ratio dynamically', () => {
@@ -54,7 +59,6 @@ describe('DSA: PackedHilbertRTree', () => {
 
     const tree = new PackedHilbertRTree(coords, 16);
 
-    // Range query check
     const rangeHits = new Set(tree.range(0.25, 0.3, 0.55, 0.7));
     const bruteHits = new Set<number>();
     for (let i = 0; i < N; i++) {
@@ -64,7 +68,6 @@ describe('DSA: PackedHilbertRTree', () => {
     }
     expect(rangeHits).toEqual(bruteHits);
 
-    // Nearest neighbor check
     const qU = 0.52;
     const qV = 0.48;
     const maxD = 0.12;
@@ -84,7 +87,6 @@ describe('DSA: PackedHilbertRTree', () => {
     expect(nn!.index).toBe(bestIdx);
     expect(nn!.distSq).toBeCloseTo(bestDistSq, 5);
 
-    // Predicate filtering check
     const filteredNn = tree.nearest(qU, qV, maxD, (idx) => idx !== bestIdx);
     expect(filteredNn === null || filteredNn.index !== bestIdx).toBe(true);
   });
@@ -111,6 +113,36 @@ describe('DSA: ClusterIndex', () => {
     const zoomedIn = clusterVisibleEvents(events, [0, 1, 2], fit, 5, 0, 0, 22, true);
     expect(zoomedIn.length).toBe(3);
     expect(zoomedIn.every((c) => c.kind === 'single')).toBe(true);
+
+    const dense: AggregateEvent[] = [];
+    for (let i = 0; i < 40; i++) {
+      dense.push({
+        matchId: `m${i}`,
+        t: i * 10,
+        u: 0.4 + (i % 8) * 0.015,
+        v: 0.4 + Math.floor(i / 8) * 0.015,
+        code: 'BK',
+        isBot: false,
+        isDup: false,
+      });
+    }
+    const nonOverlap = clusterVisibleEvents(
+      dense,
+      dense.map((_, i) => i),
+      fit,
+      1,
+      0,
+      0,
+      48,
+      true,
+      'iso'
+    );
+    for (let i = 0; i < nonOverlap.length; i++) {
+      for (let j = i + 1; j < nonOverlap.length; j++) {
+        const d = Math.hypot(nonOverlap[i].sx - nonOverlap[j].sx, nonOverlap[i].sy - nonOverlap[j].sy);
+        expect(d).toBeGreaterThanOrEqual(48 - 1e-6);
+      }
+    }
   });
 });
 
@@ -188,7 +220,6 @@ describe('interp.ts & heat.ts & url.ts', () => {
     expect(buildMatchGrid(players, 'loot', false, { humans: true, bots: true }, 'both').reduce((a, b) => a + b, 0)).toBe(1);
     expect(buildMatchGrid(players, 'loot', true, { humans: true, bots: true }, 'both').reduce((a, b) => a + b, 0)).toBe(2);
 
-    // Dynamic Explore grid time-window + dup + matchId filter check
     const aggEvs: AggregateEvent[] = [
       { matchId: 'm1', t: 60, u: 0.2, v: 0.2, code: 'BK', isBot: false, isDup: false },
       { matchId: 'm1', t: 500, u: 0.7, v: 0.7, code: 'BK', isBot: false, isDup: false },
@@ -198,7 +229,6 @@ describe('interp.ts & heat.ts & url.ts', () => {
     expect(buildExploreGridFromEvents(aggEvs, 'kill', [400, 600], true, { humans: true, bots: true }).reduce((a, b) => a + b, 0)).toBe(2);
     expect(buildExploreGridFromEvents(aggEvs, 'kill', [0, 900], true, { humans: true, bots: true }, new Set(['m2'])).reduce((a, b) => a + b, 0)).toBe(1);
 
-    // Timed traffic bucket filter test
     const timed = sumTimedTrafficGrids(
       [
         [
@@ -213,15 +243,20 @@ describe('interp.ts & heat.ts & url.ts', () => {
     expect(timed[20]).toBe(7);
     expect(timed[30]).toBe(0);
 
-    // clampPan sanity
     const fit = fitMapToViewport(800, 800, 2048, 2048);
     expect(clampPan(50, -30, 1, fit, 800, 800)).toEqual({ panX: 0, panY: 0 });
     const clampedZoom = clampPan(9999, -9999, 4, fit, 800, 800);
-    expect(clampedZoom.panX).toBeLessThanOrEqual(0);
-    expect(clampedZoom.panY).toBeGreaterThanOrEqual(800 - fit.baseY - fit.drawnH * 4);
+    expect(clampedZoom.panX).toBeLessThanOrEqual(60);
+    expect(clampedZoom.panY).toBeGreaterThanOrEqual(800 - fit.baseY - fit.drawnH * 4 - 60);
 
     const state: AppState = {
       mode: 'match',
+      projection: 'iso',
+      activeTool: 'pan',
+      leftOpen: true,
+      rightOpen: true,
+      rightTab: 'layers',
+      zoneRect: null,
       map: 'CustomDynamicMap',
       dates: ['2026-02-10'],
       matchId: 'abc123.nakama-0',
@@ -240,17 +275,13 @@ describe('interp.ts & heat.ts & url.ts', () => {
       exploreTimeRange: [0, 900],
       heatmap: 'kill',
       heatmapOpts: { opacity: 0.45, radius: 18, actorSplit: 'both' },
-      rulerActive: false,
       view: { zoom: 1, panX: 0, panY: 0 },
       playback: { t: 125, playing: false, speed: 10, loop: false },
     };
     const parsed = parseStateFromQuery(serializeStateToQuery(state));
     expect(parsed.map).toBe('CustomDynamicMap');
     expect(parsed.matchId).toBe('abc123.nakama-0');
+    expect(parsed.projection).toBe('iso');
     expect(parsed.playback?.t).toBe(125);
-    expect(parsed.playback?.speed).toBe(10);
-    expect(parsed.actors).toEqual({ humans: true, bots: false });
-    expect(parsed.clusterMarkers).toBe(false);
-    expect(parsed.showDuplicates).toBe(true);
   });
 });

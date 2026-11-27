@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { VirtualList } from '../dsa/VirtualList';
 import { useAppState } from '../state';
-import { IndexData, MapId, MatchMeta, MatchQuickFilter, SortOrder } from '../types';
+import { IndexData, MatchMeta, MatchQuickFilter, SortOrder } from '../types';
 
 const QUICK_FILTERS: { id: MatchQuickFilter; label: string; title: string }[] = [
   { id: 'all', label: 'All', title: 'All matches' },
@@ -10,8 +10,6 @@ const QUICK_FILTERS: { id: MatchQuickFilter; label: string; title: string }[] = 
   { id: 'multi_human', label: '2+H', title: 'Matches with 2+ human players' },
   { id: 'storm', label: 'Storm', title: 'Matches with storm deaths' },
 ];
-
-const MAP_ACCENTS = ['#00e5ff', '#ffa726', '#e040fb', '#69f0ae'];
 
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -23,46 +21,14 @@ interface SidebarProps {
   indexData: IndexData | null;
   displayedMatches: MatchMeta[];
   loadingIndex: boolean;
-  mobileOpen?: boolean;
 }
 
 export function Sidebar({
   indexData,
   displayedMatches,
   loadingIndex,
-  mobileOpen = false,
 }: SidebarProps) {
   const { state, dispatch } = useAppState();
-  const [mapOpen, setMapOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setMapOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, []);
-
-  const mapList = useMemo(() => {
-    if (!indexData) return [];
-    const counts: Record<string, number> = {};
-    for (const m of indexData.matches) {
-      counts[m.map] = (counts[m.map] ?? 0) + 1;
-    }
-    return Object.keys(indexData.maps)
-      .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0))
-      .map((id, i) => ({
-        id: id as MapId,
-        count: counts[id] ?? 0,
-        color: MAP_ACCENTS[i % MAP_ACCENTS.length],
-      }));
-  }, [indexData]);
-
-  const activeMapColor = mapList.find((m) => m.id === state.map)?.color ?? '#00e5ff';
-  const activeMapCount = mapList.find((m) => m.id === state.map)?.count ?? 0;
 
   const sortedMatches = useMemo(() => {
     const list = [...displayedMatches];
@@ -74,218 +40,220 @@ export function Sidebar({
     return list;
   }, [displayedMatches, state.sortBy]);
 
+  const allDaysCount = indexData?.days.length ?? 0;
+  const isAllDatesActive = state.dates.length === 0 || (allDaysCount > 0 && state.dates.length === allDaysCount);
+
   return (
-    <aside
-      className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}
-      aria-label="Filters and match selector"
-    >
-      <div>
-        <div className="section-label">
-          <span>Map</span>
-          {indexData && state.map && indexData.maps[state.map] && (
-            <span className="mono" style={{ fontSize: 10 }}>
-              {indexData.maps[state.map].scale}u
-            </span>
-          )}
-        </div>
-        <div className="map-selector" ref={dropdownRef}>
+    <>
+      {!state.leftOpen && (
+        <button
+          type="button"
+          className="edge-reopen-btn glass-island left"
+          onClick={() => dispatch({ type: 'TOGGLE_LEFT_PANEL', open: true })}
+          title="Open Match Vault & Date Filters"
+        >
+          <span>Matches</span>
+          <span className="mono" style={{ color: 'var(--accent-volt)' }}>
+            {displayedMatches.length}
+          </span>
+        </button>
+      )}
+
+      <aside
+        className={`floating-island left-vault glass-island ${state.leftOpen ? '' : 'collapsed'}`}
+        aria-label="Filters and match vault"
+      >
+        <div className="island-header">
+          <span className="island-title">Match Vault</span>
           <button
             type="button"
-            className="map-selector__trigger"
-            aria-expanded={mapOpen}
-            onClick={() => setMapOpen((v) => !v)}
+            className="collapse-mini-btn"
+            onClick={() => dispatch({ type: 'TOGGLE_LEFT_PANEL', open: false })}
+            title="Collapse Match Vault"
           >
-            <span
-              className="map-dot"
-              style={{ background: activeMapColor, boxShadow: `0 0 8px ${activeMapColor}` }}
-            />
-            <span className="map-selector__name">{state.map || 'Loading...'}</span>
-            <span className="map-selector__count">{activeMapCount}</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+            ‹
           </button>
-
-          {mapOpen && (
-            <div className="map-selector__panel" role="listbox">
-              {mapList.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="option"
-                  aria-selected={state.map === m.id}
-                  className="map-selector__option"
-                  onClick={() => {
-                    dispatch({ type: 'SET_MAP', map: m.id, maxDur: indexData?.maxDur });
-                    setMapOpen(false);
-                  }}
-                >
-                  <span
-                    className="map-dot"
-                    style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
-                  />
-                  <span className="map-selector__name">{m.id}</span>
-                  <span className="map-selector__count">{m.count}</span>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
 
-      <div>
-        <div className="section-label">
-          <span>Dates</span>
-          {state.dates.length > 0 && (
+        <div className="panel-section">
+          <div className="section-label">
+            <span>Dates</span>
             <button
               type="button"
-              className="sort-select"
-              onClick={() => dispatch({ type: 'CLEAR_DATES' })}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'var(--accent-primary)',
+                fontSize: 10,
+                textTransform: 'none',
+                letterSpacing: 0,
+              }}
+              onClick={() => {
+                dispatch({ type: 'CLEAR_DATES' });
+                dispatch({ type: 'SET_SEARCH', query: '' });
+                dispatch({ type: 'SET_QUICK_FILTER', filter: 'all' });
+                dispatch({ type: 'SET_ZONE_RECT', zone: null });
+              }}
             >
               Reset All
             </button>
-          )}
-        </div>
-        <div className="date-chips">
-          <button
-            type="button"
-            className="date-chip"
-            aria-pressed={state.dates.length === 0}
-            onClick={() => dispatch({ type: 'CLEAR_DATES' })}
-          >
-            All
-          </button>
-          {(indexData?.days ?? []).map((d) => {
-            const active = state.dates.length === 0 || state.dates.includes(d.iso);
-            return (
-              <button
-                key={d.iso}
-                type="button"
-                className="date-chip"
-                aria-pressed={state.dates.includes(d.iso)}
-                title={d.partial ? `Partial day (${d.matches} matches)` : `${d.iso} (${d.matches} matches)`}
-                style={state.dates.length === 0 ? { opacity: active ? 0.9 : 0.5 } : undefined}
-                onClick={() => dispatch({ type: 'TOGGLE_DATE', date: d.iso })}
-              >
-                <span>{d.label}</span>
-                {d.partial && <span className="date-chip__partial">Partial</span>}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <div className="section-label">Actors</div>
-        <div className="actor-chips">
-          <button
-            type="button"
-            className="actor-chip actor-chip--human"
-            aria-pressed={state.actors.humans}
-            onClick={() => dispatch({ type: 'TOGGLE_ACTOR', actor: 'humans' })}
-          >
-            <span className="actor-chip__dot" />
-            Humans
-          </button>
-          <button
-            type="button"
-            className="actor-chip actor-chip--bot"
-            aria-pressed={state.actors.bots}
-            onClick={() => dispatch({ type: 'TOGGLE_ACTOR', actor: 'bots' })}
-          >
-            <span className="actor-chip__dot" />
-            Bots
-          </button>
-        </div>
-      </div>
-
-      <div className="match-section">
-        <div className="section-label">
-          <span>Matches ({sortedMatches.length})</span>
-          <select
-            aria-label="Sort matches"
-            className="sort-select"
-            value={state.sortBy}
-            onChange={(e) => dispatch({ type: 'SET_SORT', sortBy: e.target.value as SortOrder })}
-          >
-            <option value="date">Sort: Date</option>
-            <option value="dur">Sort: Duration</option>
-            <option value="kills">Sort: Kills</option>
-          </select>
-        </div>
-
-        <input
-          type="search"
-          className="search-input"
-          placeholder="Search match ID..."
-          value={state.searchQuery}
-          onChange={(e) => dispatch({ type: 'SET_SEARCH', query: e.target.value })}
-        />
-
-        <div className="quick-filters" role="group" aria-label="Quick match filters">
-          {QUICK_FILTERS.map((qf) => (
+          </div>
+          <div className="chip-row">
             <button
-              key={qf.id}
               type="button"
-              className="quick-chip"
-              title={qf.title}
-              aria-pressed={state.quickFilter === qf.id}
-              onClick={() => dispatch({ type: 'SET_QUICK_FILTER', filter: qf.id })}
+              className={`chip ${isAllDatesActive ? 'active-volt' : ''}`}
+              aria-pressed={isAllDatesActive}
+              onClick={() => dispatch({ type: 'CLEAR_DATES' })}
             >
-              {qf.label}
+              All ({allDaysCount}d)
             </button>
-          ))}
+            {(indexData?.days ?? []).map((d) => {
+              const individualSelected = !isAllDatesActive && state.dates.includes(d.iso);
+              return (
+                <button
+                  key={d.iso}
+                  type="button"
+                  className={`chip ${individualSelected ? 'active' : ''} ${d.partial ? 'partial' : ''}`}
+                  aria-pressed={individualSelected}
+                  onClick={() => dispatch({ type: 'TOGGLE_DATE', date: d.iso })}
+                  title={d.partial ? `${d.label} (partial capture: ${d.matches} matches)` : `${d.label} (${d.matches} matches)`}
+                >
+                  {d.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {loadingIndex ? (
-          <div className="match-list">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div key={i} className="skeleton" style={{ height: 52, flexShrink: 0 }} />
+        <div className="panel-section">
+          <div className="section-label">Actors</div>
+          <div className="actor-pair">
+            <button
+              type="button"
+              className={`actor-btn humans ${state.actors.humans ? 'active' : ''}`}
+              aria-pressed={state.actors.humans}
+              onClick={() => dispatch({ type: 'TOGGLE_ACTOR', actor: 'humans' })}
+            >
+              <span
+                className="dot-indicator"
+                style={{ background: 'var(--accent-primary)' }}
+              />
+              Humans
+            </button>
+            <button
+              type="button"
+              className={`actor-btn bots ${state.actors.bots ? 'active' : ''}`}
+              aria-pressed={state.actors.bots}
+              onClick={() => dispatch({ type: 'TOGGLE_ACTOR', actor: 'bots' })}
+            >
+              <span
+                className="dot-indicator"
+                style={{ background: 'var(--accent-bot)' }}
+              />
+              Bots
+            </button>
+          </div>
+        </div>
+
+        <div className="panel-section" style={{ paddingBottom: 8 }}>
+          <div className="section-label">
+            <span>Matches ({sortedMatches.length})</span>
+            <select
+              className="sort-select"
+              aria-label="Sort matches"
+              value={state.sortBy}
+              onChange={(e) =>
+                dispatch({ type: 'SET_SORT', sortBy: e.target.value as SortOrder })
+              }
+            >
+              <option value="date">Sort: Date</option>
+              <option value="dur">Sort: Duration</option>
+              <option value="kills">Sort: Kills</option>
+            </select>
+          </div>
+
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search match ID..."
+            value={state.searchQuery}
+            onChange={(e) => dispatch({ type: 'SET_SEARCH', query: e.target.value })}
+          />
+
+          <div className="chip-row">
+            {QUICK_FILTERS.map((qf) => (
+              <button
+                key={qf.id}
+                type="button"
+                className={`chip ${state.quickFilter === qf.id ? 'active-volt' : ''}`}
+                title={qf.title}
+                onClick={() => dispatch({ type: 'SET_QUICK_FILTER', filter: qf.id })}
+              >
+                {qf.label}
+              </button>
             ))}
           </div>
-        ) : (
-          <VirtualList
-            className="match-list"
-            items={sortedMatches}
-            rowHeight={56}
-            emptyState={<div className="empty-state">No matches for this filter</div>}
-            renderRow={(m) => (
-              <button
-                type="button"
-                className="match-item"
-                style={{ height: '100%' }}
-                aria-selected={state.matchId === m.id && state.mode === 'match'}
-                onClick={() => dispatch({ type: 'SELECT_MATCH', matchId: m.id, dur: m.dur })}
-              >
-                <div className="match-item__top">
-                  <span className="match-item__dur">
-                    {formatDuration(m.dur)} ·{' '}
-                    <span style={{ color: '#64748b' }}>{m.id.slice(0, 8)}</span>
-                  </span>
-                  <span className="match-item__date">{m.date.slice(5)}</span>
-                </div>
-                <div className="match-item__meta">
-                  <span className="match-item__pill">{m.humans}H</span>
-                  <span
-                    className={`match-item__pill ${m.bots > 0 ? 'match-item__pill--bots' : ''}`}
+        </div>
+
+        <div className="match-list-wrap">
+          {loadingIndex ? (
+            <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="skeleton" style={{ height: 42 }} />
+              <div className="skeleton" style={{ height: 42 }} />
+              <div className="skeleton" style={{ height: 42 }} />
+            </div>
+          ) : sortedMatches.length === 0 ? (
+            <div style={{ padding: 18, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
+              No matches match current filters.
+            </div>
+          ) : (
+            <VirtualList
+              items={sortedMatches}
+              rowHeight={50}
+              overscan={6}
+              renderRow={(m) => {
+                const isSelected = state.matchId === m.id && state.mode === 'match';
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`match-item ${isSelected ? 'selected' : ''}`}
+                    onClick={() => dispatch({ type: 'SELECT_MATCH', matchId: m.id, dur: m.dur })}
+                    title={`Inspect match ${m.id}`}
                   >
-                    {m.bots}B
-                  </span>
-                  <span
-                    className={`match-item__pill ${m.kills > 0 ? 'match-item__pill--kills' : ''}`}
-                  >
-                    {m.kills}K
-                  </span>
-                  {m.storm > 0 && (
-                    <span className="match-item__pill match-item__pill--storm">{m.storm}⚡</span>
-                  )}
-                  <span className="match-item__pill">{m.loot}L</span>
-                </div>
-              </button>
-            )}
-          />
-        )}
-      </div>
-    </aside>
+                    <div className="match-top">
+                      <span className="mono" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {formatDuration(m.dur)}
+                      </span>
+                      <span
+                        className="mono"
+                        style={{
+                          color: isSelected ? 'var(--accent-volt)' : 'var(--text-secondary)',
+                          fontSize: 10.5,
+                        }}
+                      >
+                        {m.id.slice(0, 8)}
+                      </span>
+                      <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                        {m.date.slice(5)}
+                      </span>
+                    </div>
+                    <div className="match-sub mono">
+                      <span className={`badge-pill ${m.humans >= 2 ? 'multi' : ''}`}>
+                        {m.humans}H
+                      </span>
+                      <span>{m.bots}B</span>
+                      <span style={{ color: m.kills > 0 ? '#ff6b81' : undefined }}>{m.kills}K</span>
+                      <span>{m.loot}L</span>
+                      {m.storm > 0 && <span style={{ color: '#e040fb' }}>{m.storm}S</span>}
+                    </div>
+                  </button>
+                );
+              }}
+            />
+          )}
+        </div>
+      </aside>
+    </>
   );
 }

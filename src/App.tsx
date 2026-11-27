@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BottomDock } from './components/BottomDock';
 import { CanvasView } from './components/CanvasView';
 import { Header } from './components/Header';
 import { HelpModal } from './components/HelpModal';
-import { PlaybackBar } from './components/PlaybackBar';
 import { RightPanel } from './components/RightPanel';
 import { Sidebar } from './components/Sidebar';
 import { loadAggregate, loadHeatmap, loadIndex, loadMatch } from './lib/dataLoader';
@@ -29,7 +29,6 @@ function AppShell() {
   const [loadingData, setLoadingData] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [mobilePanel, setMobilePanel] = useState<'none' | 'left' | 'right'>('none');
 
   useEffect(() => {
     loadIndex()
@@ -96,7 +95,6 @@ function AppShell() {
     };
   }, [indexData, state.map, state.dates]);
 
-  // Lazy-load up to 20 sample matches when Explore "Sample Paths" toggle is enabled
   useEffect(() => {
     if (state.mode !== 'explore' || !state.exploreShowPaths) {
       setSamplePlayers([]);
@@ -212,16 +210,31 @@ function AppShell() {
 
       if (e.key === 'Escape') {
         if (helpOpen) setHelpOpen(false);
-        else if (state.rulerActive) dispatch({ type: 'TOGGLE_RULER' });
-        else if (mobilePanel !== 'none') setMobilePanel('none');
+        else if (state.activeTool !== 'pan') dispatch({ type: 'SET_TOOL', tool: 'pan' });
+        else if (state.zoneRect) dispatch({ type: 'SET_ZONE_RECT', zone: null });
+        return;
+      }
+      if (e.key === 'v' || e.key === 'V') {
+        dispatch({ type: 'SET_TOOL', tool: 'pan' });
+        return;
+      }
+      if (e.key === 'z' || e.key === 'Z') {
+        dispatch({ type: 'SET_TOOL', tool: state.activeTool === 'zone' ? 'pan' : 'zone' });
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        dispatch({ type: 'SET_TOOL', tool: state.activeTool === 'ruler' ? 'pan' : 'ruler' });
+        return;
+      }
+      if (e.key === 'i' || e.key === 'I') {
+        dispatch({
+          type: 'SET_PROJECTION',
+          projection: state.projection === 'iso' ? '2d' : 'iso',
+        });
         return;
       }
       if (e.key === 'r' || e.key === 'R') {
         dispatch({ type: 'RESET_VIEW' });
-        return;
-      }
-      if (e.key === 'm' || e.key === 'M') {
-        dispatch({ type: 'TOGGLE_RULER' });
         return;
       }
       if (e.key === 'g' || e.key === 'G') {
@@ -261,7 +274,16 @@ function AppShell() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.mode, state.playback, state.rulerActive, activeMatch, helpOpen, mobilePanel, dispatch]);
+  }, [
+    state.mode,
+    state.playback,
+    state.activeTool,
+    state.zoneRect,
+    state.projection,
+    activeMatch,
+    helpOpen,
+    dispatch,
+  ]);
 
   useEffect(() => {
     if (!errorMsg) return;
@@ -278,10 +300,12 @@ function AppShell() {
     merged.height = bg.height;
     const mctx = merged.getContext('2d');
     if (!mctx) return;
+    mctx.fillStyle = '#05070d';
+    mctx.fillRect(0, 0, merged.width, merged.height);
     mctx.drawImage(bg, 0, 0);
     mctx.drawImage(fg, 0, 0);
     const link = document.createElement('a');
-    link.download = `lila_${state.map}_${state.mode}.png`;
+    link.download = `lila_${state.map}_${state.projection}_${state.mode}.png`;
     link.href = merged.toDataURL('image/png');
     link.click();
   };
@@ -291,49 +315,66 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      <CanvasView
+        bgCanvasRef={bgCanvasRef}
+        fgCanvasRef={fgCanvasRef}
+        mapInfo={mapInfo}
+        aggEvents={aggEvents}
+        allowedMatchIds={allowedMatchIds}
+        heatmaps={heatmaps}
+        samplePlayers={samplePlayers}
+        activeMatch={activeMatch}
+        maxDur={maxDur}
+        loadingData={loadingData}
+      />
+
       <Header
+        indexData={indexData}
         filteredMatches={displayedMatches}
         onExportPng={handleExportPng}
         onOpenHelp={() => setHelpOpen(true)}
-        onToggleMobileLeft={() => setMobilePanel((p) => (p === 'left' ? 'none' : 'left'))}
-        onToggleMobileRight={() => setMobilePanel((p) => (p === 'right' ? 'none' : 'right'))}
       />
 
-      <div className="workspace">
-        <Sidebar
-          indexData={indexData}
-          displayedMatches={displayedMatches}
-          loadingIndex={!indexData}
-          mobileOpen={mobilePanel === 'left'}
-        />
+      <Sidebar
+        indexData={indexData}
+        displayedMatches={displayedMatches}
+        loadingIndex={!indexData}
+      />
 
-        <CanvasView
-          bgCanvasRef={bgCanvasRef}
-          fgCanvasRef={fgCanvasRef}
-          mapInfo={mapInfo}
-          aggEvents={aggEvents}
-          allowedMatchIds={allowedMatchIds}
-          heatmaps={heatmaps}
-          samplePlayers={samplePlayers}
-          activeMatch={activeMatch}
-          maxDur={maxDur}
-          loadingData={loadingData}
-        />
+      <RightPanel
+        displayedMatches={displayedMatches}
+        aggEvents={aggEvents}
+        allowedMatchIds={allowedMatchIds}
+        activeMatch={activeMatch}
+        maxDur={maxDur}
+      />
 
-        <RightPanel
-          displayedMatches={displayedMatches}
-          aggEvents={aggEvents}
-          allowedMatchIds={allowedMatchIds}
-          activeMatch={activeMatch}
-          maxDur={maxDur}
-          mobileOpen={mobilePanel === 'right'}
-        />
-      </div>
-
-      <PlaybackBar match={activeMatch} />
+      <BottomDock
+        indexData={indexData}
+        displayedMatches={displayedMatches}
+        activeMatch={activeMatch}
+      />
 
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
-      {errorMsg && <div className="toast-error">{errorMsg}</div>}
+      {errorMsg && (
+        <div
+          className="glass-island mono"
+          style={{
+            position: 'fixed',
+            bottom: 84,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 80,
+            padding: '8px 14px',
+            borderRadius: 10,
+            borderColor: '#ff1744',
+            color: '#ff6b81',
+            fontSize: 12,
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
     </div>
   );
 }

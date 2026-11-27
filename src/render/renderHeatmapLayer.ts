@@ -1,7 +1,10 @@
 import { ViewportFit } from '../lib/mapping';
+import { ProjectionMode } from '../types';
+import { applyMapProjection } from './renderMinimap';
 
 /**
- * Layer 2: Draw the pre-colorized offscreen heatmap canvas aligned to the minimap rect.
+ * Layer 2: Draw the pre-colorized offscreen heatmap canvas aligned to the minimap rect
+ * (in either 2D or 2.5D Isometric projection).
  */
 export function renderHeatmapLayer(
   ctx: CanvasRenderingContext2D,
@@ -9,7 +12,8 @@ export function renderHeatmapLayer(
   fit: ViewportFit,
   zoom: number,
   panX: number,
-  panY: number
+  panY: number,
+  projection: ProjectionMode = '2d'
 ): void {
   if (!heatCanvas) return;
   const x = fit.baseX + panX;
@@ -18,6 +22,7 @@ export function renderHeatmapLayer(
   const h = fit.drawnH * zoom;
 
   ctx.save();
+  applyMapProjection(ctx, x, y, w, h, projection);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(heatCanvas, x, y, w, h);

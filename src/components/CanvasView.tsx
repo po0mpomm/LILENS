@@ -31,6 +31,7 @@ import {
   MapInfo,
   MatchData,
   PlayerData,
+  ZoneRect,
 } from '../types';
 
 function fmtTime(sec: number): string {
@@ -41,12 +42,12 @@ function fmtTime(sec: number): string {
 
 function chooseNiceScaleUnits(pxPerUnit: number): { units: number; px: number } {
   const candidates = [5, 10, 25, 50, 100, 200, 250, 500];
-  const targetPx = 88;
+  const targetPx = 84;
   let best = candidates[0];
   let bestDiff = Infinity;
   for (const u of candidates) {
     const px = u * pxPerUnit;
-    if (px >= 36 && px <= 145) {
+    if (px >= 34 && px <= 140) {
       const diff = Math.abs(px - targetPx);
       if (diff < bestDiff) {
         bestDiff = diff;
@@ -97,7 +98,7 @@ export function CanvasView({
   const flyRafRef = useRef<number | null>(null);
   const visibleCountRef = useRef<number>(0);
 
-  const [size, setSize] = useState({ w: 800, h: 700 });
+  const [size, setSize] = useState({ w: 1280, h: 760 });
   const [mapImg, setMapImg] = useState<HTMLImageElement | null>(null);
   const [imgLoaded, setImgLoaded] = useState(false);
 
@@ -109,7 +110,11 @@ export function CanvasView({
     panY: number;
     moved: number;
     inPip: boolean;
+    mode: 'pan' | 'zone';
   } | null>(null);
+
+  const [zoneDragStart, setZoneDragStart] = useState<{ u: number; v: number } | null>(null);
+  const [zoneDrag, setZoneDrag] = useState<ZoneRect | null>(null);
 
   const [hovered, setHovered] = useState<HoverInfo | null>(null);
   const [cursorUv, setCursorUv] = useState<{ u: number; v: number } | null>(null);
@@ -120,12 +125,12 @@ export function CanvasView({
   const [rulerPinned, setRulerPinned] = useState(false);
 
   useEffect(() => {
-    if (!state.rulerActive) {
+    if (state.activeTool !== 'ruler') {
       setRulerStart(null);
       setRulerEnd(null);
       setRulerPinned(false);
     }
-  }, [state.rulerActive]);
+  }, [state.activeTool]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -201,8 +206,14 @@ export function CanvasView({
     if (!mapInfo || state.view.zoom <= 1.35) return null;
     const w = 104;
     const h = Math.round(w * (mapInfo.h / mapInfo.w));
-    return { x: 14, y: size.h - h - 48, w, h };
-  }, [mapInfo, state.view.zoom, size.h]);
+    const rightOffset = state.rightOpen ? 330 : 18;
+    return {
+      x: Math.max(16, size.w - rightOffset - w - 50),
+      y: Math.max(76, size.h - h - 90),
+      w,
+      h,
+    };
+  }, [mapInfo, state.view.zoom, state.rightOpen, size.w, size.h]);
 
   const aggTree = useMemo(() => {
     const coords = new Float32Array(aggEvents.length * 2);
@@ -213,7 +224,6 @@ export function CanvasView({
     return new PackedHilbertRTree(coords, 16);
   }, [aggEvents]);
 
-  // Reactive O(W*H) Gaussian KDE offscreen canvas (supports Phase Window on BOTH Traffic & Discrete layers)
   const heatCanvas = useMemo(() => {
     if (state.heatmap === 'off' || !mapInfo) return null;
 
@@ -232,11 +242,16 @@ export function CanvasView({
 
       if (state.heatmap === 'traffic') {
         const split = state.heatmapOpts.actorSplit;
-        const useTimed = phaseNarrowed && heatmaps.every((hm) => hm.traffic_human_t && hm.traffic_bot_t);
+        const useTimed =
+          phaseNarrowed && heatmaps.every((hm) => hm.traffic_human_t && hm.traffic_bot_t);
         if (useTimed) {
           const timedArrays: [number, number, number][][] = [];
           for (const hm of heatmaps) {
-            if (state.actors.humans && (split === 'both' || split === 'human') && hm.traffic_human_t) {
+            if (
+              state.actors.humans &&
+              (split === 'both' || split === 'human') &&
+              hm.traffic_human_t
+            ) {
               timedArrays.push(hm.traffic_human_t);
             }
             if (state.actors.bots && (split === 'both' || split === 'bot') && hm.traffic_bot_t) {
@@ -295,7 +310,6 @@ export function CanvasView({
     mapInfo,
   ]);
 
-  // LAYER PASS 1 (Background Canvas): Minimap + Dimmer + Grid + Gaussian KDE
   useEffect(() => {
     const bg = bgCanvasRef.current;
     if (!bg || !mapImg || !imgLoaded) return;
@@ -308,8 +322,18 @@ export function CanvasView({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.w, size.h);
     const { zoom, panX, panY } = state.view;
-    renderMinimap(ctx, mapImg, fit, zoom, panX, panY, state.mapDim, state.showGrid);
-    renderHeatmapLayer(ctx, heatCanvas, fit, zoom, panX, panY);
+    renderMinimap(
+      ctx,
+      mapImg,
+      fit,
+      zoom,
+      panX,
+      panY,
+      state.mapDim,
+      state.showGrid,
+      state.projection
+    );
+    renderHeatmapLayer(ctx, heatCanvas, fit, zoom, panX, panY, state.projection);
   }, [
     bgCanvasRef,
     mapImg,
@@ -321,9 +345,9 @@ export function CanvasView({
     state.view,
     state.mapDim,
     state.showGrid,
+    state.projection,
   ]);
 
-  // LAYER PASS 2 (Foreground Canvas): R-Tree culled/clustered markers, paths, dots, ruler, PiP
   useEffect(() => {
     const fg = fgCanvasRef.current;
     if (!fg || !mapImg || !imgLoaded) return;
@@ -351,7 +375,9 @@ export function CanvasView({
         state.actors.humans,
         state.actors.bots,
         state.showGhost,
-        state.selectedPlayerUid
+        state.selectedPlayerUid,
+        1.0,
+        state.projection
       );
 
       const hits = renderMatchMarkers(
@@ -368,7 +394,8 @@ export function CanvasView({
           eventToggles: state.eventToggles,
           showDuplicates: state.showDuplicates,
           selectedPlayerUid: state.selectedPlayerUid,
-        }
+        },
+        state.projection
       );
       matchSpatialRef.current.build(hits);
       if (visibleCountRef.current !== hits.length) {
@@ -387,10 +414,10 @@ export function CanvasView({
         panY,
         state.actors.humans,
         state.actors.bots,
-        state.selectedPlayerUid
+        state.selectedPlayerUid,
+        state.projection
       );
     } else {
-      // Optional Explore sample trajectories underneath markers
       if (state.exploreShowPaths && samplePlayers.length > 0) {
         renderPaths(
           ctx,
@@ -404,16 +431,19 @@ export function CanvasView({
           state.actors.bots,
           false,
           null,
-          0.38
+          0.38,
+          state.projection
         );
       }
 
-      const topLeft = screenToUv(0, 0, fit, zoom, panX, panY);
-      const botRight = screenToUv(size.w, size.h, fit, zoom, panX, panY);
-      const minU = Math.max(0, Math.min(topLeft.u, botRight.u) - 0.03);
-      const maxU = Math.min(1, Math.max(topLeft.u, botRight.u) + 0.03);
-      const minV = Math.max(0, Math.min(topLeft.v, botRight.v) - 0.03);
-      const maxV = Math.min(1, Math.max(topLeft.v, botRight.v) + 0.03);
+      const c1 = screenToUv(0, 0, fit, zoom, panX, panY, state.projection);
+      const c2 = screenToUv(size.w, 0, fit, zoom, panX, panY, state.projection);
+      const c3 = screenToUv(0, size.h, fit, zoom, panX, panY, state.projection);
+      const c4 = screenToUv(size.w, size.h, fit, zoom, panX, panY, state.projection);
+      const minU = Math.max(0, Math.min(c1.u, c2.u, c3.u, c4.u) - 0.04);
+      const maxU = Math.min(1, Math.max(c1.u, c2.u, c3.u, c4.u) + 0.04);
+      const minV = Math.max(0, Math.min(c1.v, c2.v, c3.v, c4.v) - 0.04);
+      const maxV = Math.min(1, Math.max(c1.v, c2.v, c3.v, c4.v) + 0.04);
 
       const culled = aggTree.range(minU, minV, maxU, maxV);
       const [tMin, tMax] = state.exploreTimeRange;
@@ -442,21 +472,73 @@ export function CanvasView({
         zoom,
         panX,
         panY,
-        24,
-        state.clusterMarkers
+        48,
+        state.clusterMarkers,
+        state.projection
       );
-      const { clusters, singles } = renderClusteredAggregateMarkers(ctx, clustered);
+      const { clusters, singles } = renderClusteredAggregateMarkers(
+        ctx,
+        clustered,
+        state.projection
+      );
       clustersRef.current = clusters;
       matchSpatialRef.current.build(singles);
     }
 
-    if (state.rulerActive && rulerStart && rulerEnd && mapInfo) {
-      const p1 = uvToScreen(rulerStart.u, rulerStart.v, fit, zoom, panX, panY);
-      const p2 = uvToScreen(rulerEnd.u, rulerEnd.v, fit, zoom, panX, panY);
-      const dist = uvWorldDistance(rulerStart.u, rulerStart.v, rulerEnd.u, rulerEnd.v, mapInfo.scale);
+    const activeZone = zoneDrag ?? state.zoneRect;
+    if (activeZone) {
+      const p00 = uvToScreen(activeZone.u0, activeZone.v0, fit, zoom, panX, panY, state.projection);
+      const p10 = uvToScreen(activeZone.u1, activeZone.v0, fit, zoom, panX, panY, state.projection);
+      const p11 = uvToScreen(activeZone.u1, activeZone.v1, fit, zoom, panX, panY, state.projection);
+      const p01 = uvToScreen(activeZone.u0, activeZone.v1, fit, zoom, panX, panY, state.projection);
 
       ctx.save();
-      ctx.strokeStyle = '#00E5FF';
+      ctx.beginPath();
+      ctx.moveTo(p00.sx, p00.sy);
+      ctx.lineTo(p10.sx, p10.sy);
+      ctx.lineTo(p11.sx, p11.sy);
+      ctx.lineTo(p01.sx, p01.sy);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(210, 255, 0, 0.085)';
+      ctx.fill();
+
+      ctx.strokeStyle = '#D2FF00';
+      ctx.lineWidth = 1.75;
+      ctx.setLineDash([6, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const pt of [p00, p10, p11, p01]) {
+        ctx.fillStyle = '#D2FF00';
+        ctx.fillRect(pt.sx - 3, pt.sy - 3, 6, 6);
+      }
+
+      const tag = 'ZONE';
+      ctx.font = '700 9px "JetBrains Mono", monospace';
+      const tw = ctx.measureText(tag).width;
+      ctx.fillStyle = '#D2FF00';
+      ctx.beginPath();
+      ctx.roundRect(p01.sx, p01.sy - 18, tw + 10, 15, 4);
+      ctx.fill();
+      ctx.fillStyle = '#070a03';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, p01.sx + 5, p01.sy - 10.5);
+      ctx.restore();
+    }
+
+    if (state.activeTool === 'ruler' && rulerStart && rulerEnd && mapInfo) {
+      const p1 = uvToScreen(rulerStart.u, rulerStart.v, fit, zoom, panX, panY, state.projection);
+      const p2 = uvToScreen(rulerEnd.u, rulerEnd.v, fit, zoom, panX, panY, state.projection);
+      const dist = uvWorldDistance(
+        rulerStart.u,
+        rulerStart.v,
+        rulerEnd.u,
+        rulerEnd.v,
+        mapInfo.scale
+      );
+
+      ctx.save();
+      ctx.strokeStyle = '#D2FF00';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
       ctx.beginPath();
@@ -466,11 +548,11 @@ export function CanvasView({
       ctx.setLineDash([]);
 
       for (const pt of [p1, p2]) {
-        ctx.fillStyle = '#00E5FF';
+        ctx.fillStyle = '#D2FF00';
         ctx.beginPath();
         ctx.arc(pt.sx, pt.sy, 4.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#080b12';
+        ctx.strokeStyle = '#05070d';
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -480,14 +562,14 @@ export function CanvasView({
       const label = `${dist.toFixed(1)} units`;
       ctx.font = '700 11px "JetBrains Mono", monospace';
       const tw = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(8, 11, 18, 0.92)';
+      ctx.fillStyle = 'rgba(5, 7, 13, 0.92)';
       ctx.beginPath();
       ctx.roundRect(mx - tw / 2 - 8, my - 10, tw + 16, 20, 5);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.65)';
+      ctx.strokeStyle = 'rgba(210, 255, 0, 0.7)';
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = '#00E5FF';
+      ctx.fillStyle = '#D2FF00';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, mx, my);
@@ -496,8 +578,8 @@ export function CanvasView({
 
     if (pipRect && mapInfo) {
       ctx.save();
-      ctx.fillStyle = 'rgba(8, 11, 18, 0.88)';
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.48)';
+      ctx.fillStyle = 'rgba(5, 7, 13, 0.9)';
+      ctx.strokeStyle = 'rgba(210, 255, 0, 0.52)';
       ctx.lineWidth = 1;
       ctx.fillRect(pipRect.x - 2, pipRect.y - 2, pipRect.w + 4, pipRect.h + 4);
       ctx.strokeRect(pipRect.x - 2, pipRect.y - 2, pipRect.w + 4, pipRect.h + 4);
@@ -505,17 +587,19 @@ export function CanvasView({
       ctx.drawImage(mapImg, pipRect.x, pipRect.y, pipRect.w, pipRect.h);
       ctx.globalAlpha = 1;
 
-      const tl = screenToUv(0, 0, fit, zoom, panX, panY);
-      const br = screenToUv(size.w, size.h, fit, zoom, panX, panY);
-      const u0 = Math.max(0, tl.u);
-      const u1 = Math.min(1, br.u);
-      const topFrac = Math.max(0, 1 - tl.v);
-      const botFrac = Math.min(1, 1 - br.v);
+      const tl = screenToUv(0, 0, fit, zoom, panX, panY, state.projection);
+      const br = screenToUv(size.w, size.h, fit, zoom, panX, panY, state.projection);
+      const u0 = Math.max(0, Math.min(tl.u, br.u));
+      const u1 = Math.min(1, Math.max(tl.u, br.u));
+      const v0 = Math.max(0, Math.min(tl.v, br.v));
+      const v1 = Math.min(1, Math.max(tl.v, br.v));
+      const topFrac = 1 - v1;
+      const botFrac = 1 - v0;
       const rx = pipRect.x + u0 * pipRect.w;
       const ry = pipRect.y + topFrac * pipRect.h;
       const rw = Math.max(6, (u1 - u0) * pipRect.w);
       const rh = Math.max(6, (botFrac - topFrac) * pipRect.h);
-      ctx.strokeStyle = '#00E5FF';
+      ctx.strokeStyle = '#D2FF00';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(rx, ry, rw, rh);
       ctx.restore();
@@ -530,6 +614,7 @@ export function CanvasView({
     size.h,
     fit,
     state.mode,
+    state.projection,
     state.view,
     state.actors,
     state.eventToggles,
@@ -540,7 +625,9 @@ export function CanvasView({
     state.exploreTimeRange,
     state.selectedPlayerUid,
     state.playback.t,
-    state.rulerActive,
+    state.activeTool,
+    state.zoneRect,
+    zoneDrag,
     rulerStart,
     rulerEnd,
     samplePlayers,
@@ -604,6 +691,27 @@ export function CanvasView({
     const my = e.clientY - rect.top;
     const inPip = isInsidePip(mx, my);
 
+    if (!inPip && (state.activeTool === 'zone' || e.shiftKey)) {
+      const uv = screenToUv(mx, my, fit, state.view.zoom, state.view.panX, state.view.panY, state.projection);
+      const startUv = {
+        u: Math.max(0, Math.min(1, uv.u)),
+        v: Math.max(0, Math.min(1, uv.v)),
+      };
+      setZoneDragStart(startUv);
+      setZoneDrag(null);
+      dragStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        panX: state.view.panX,
+        panY: state.view.panY,
+        moved: 0,
+        inPip: false,
+        mode: 'zone',
+      };
+      setDragging(true);
+      return;
+    }
+
     dragStartRef.current = {
       x: e.clientX,
       y: e.clientY,
@@ -611,6 +719,7 @@ export function CanvasView({
       panY: state.view.panY,
       moved: 0,
       inPip,
+      mode: 'pan',
     };
     setDragging(true);
     if (inPip) jumpCameraToPipPoint(mx, my);
@@ -627,6 +736,28 @@ export function CanvasView({
       const dx = e.clientX - dragStartRef.current.x;
       const dy = e.clientY - dragStartRef.current.y;
       dragStartRef.current.moved = Math.max(dragStartRef.current.moved, Math.hypot(dx, dy));
+
+      if (dragStartRef.current.mode === 'zone' && zoneDragStart) {
+        const cur = screenToUv(
+          mx,
+          my,
+          fit,
+          state.view.zoom,
+          state.view.panX,
+          state.view.panY,
+          state.projection
+        );
+        const cu = Math.max(0, Math.min(1, cur.u));
+        const cv = Math.max(0, Math.min(1, cur.v));
+        setZoneDrag({
+          u0: Math.min(zoneDragStart.u, cu),
+          v0: Math.min(zoneDragStart.v, cv),
+          u1: Math.max(zoneDragStart.u, cu),
+          v1: Math.max(zoneDragStart.v, cv),
+        });
+        setHovered(null);
+        return;
+      }
 
       if (dragStartRef.current.inPip) {
         jumpCameraToPipPoint(mx, my);
@@ -655,11 +786,11 @@ export function CanvasView({
       return;
     }
 
-    const uv = screenToUv(mx, my, fit, state.view.zoom, state.view.panX, state.view.panY);
+    const uv = screenToUv(mx, my, fit, state.view.zoom, state.view.panX, state.view.panY, state.projection);
     const inBounds = uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1;
     setCursorUv(inBounds ? uv : null);
 
-    if (state.rulerActive && rulerStart && !rulerPinned && inBounds) {
+    if (state.activeTool === 'ruler' && rulerStart && !rulerPinned && inBounds) {
       setRulerEnd(uv);
       setHovered(null);
       return;
@@ -668,7 +799,7 @@ export function CanvasView({
     if (state.mode === 'explore' && clustersRef.current.length > 0) {
       for (let i = clustersRef.current.length - 1; i >= 0; i--) {
         const cl = clustersRef.current[i];
-        const r = Math.min(20, 8.5 + Math.log2(cl.count) * 2.3) + 4;
+        const r = Math.min(20, 9.5 + Math.log2(cl.count) * 2.2) + 4;
         if (Math.hypot(cl.sx - mx, cl.sy - my) <= r) {
           setHovered({ kind: 'cluster', cluster: cl, clientX: e.clientX, clientY: e.clientY });
           return;
@@ -689,6 +820,21 @@ export function CanvasView({
     dragStartRef.current = null;
     setDragging(false);
 
+    if (ds?.mode === 'zone') {
+      const committed = zoneDrag;
+      setZoneDragStart(null);
+      setZoneDrag(null);
+      if (
+        ds.moved > 6 &&
+        committed &&
+        committed.u1 - committed.u0 > 0.01 &&
+        committed.v1 - committed.v0 > 0.01
+      ) {
+        dispatch({ type: 'SET_ZONE_RECT', zone: committed });
+      }
+      return;
+    }
+
     if (!ds || ds.inPip || ds.moved > 4) return;
     const canvas = fgCanvasRef.current;
     if (!canvas) return;
@@ -697,9 +843,9 @@ export function CanvasView({
     const my = e.clientY - rect.top;
     if (isInsidePip(mx, my)) return;
 
-    const uv = screenToUv(mx, my, fit, state.view.zoom, state.view.panX, state.view.panY);
+    const uv = screenToUv(mx, my, fit, state.view.zoom, state.view.panX, state.view.panY, state.projection);
 
-    if (state.rulerActive && uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) {
+    if (state.activeTool === 'ruler' && uv.u >= 0 && uv.u <= 1 && uv.v >= 0 && uv.v <= 1) {
       if (!rulerStart || rulerPinned) {
         setRulerStart(uv);
         setRulerEnd(uv);
@@ -715,7 +861,7 @@ export function CanvasView({
       const cl = hovered.cluster;
       const oldZoom = state.view.zoom;
       const newZoom = Math.min(8.0, Number((oldZoom * 2.2).toFixed(2)));
-      const anchor = uvToScreen(cl.u, cl.v, fit, oldZoom, state.view.panX, state.view.panY);
+      const anchor = uvToScreen(cl.u, cl.v, fit, oldZoom, state.view.panX, state.view.panY, '2d');
       const rawPanX =
         size.w / 2 - fit.baseX - ((anchor.sx - fit.baseX - state.view.panX) / oldZoom) * newZoom;
       const rawPanY =
@@ -753,55 +899,100 @@ export function CanvasView({
       ? chooseNiceScaleUnits((fit.drawnW * state.view.zoom) / mapInfo.scale)
       : null;
 
+  const canvasCursor =
+    state.activeTool === 'zone' || state.activeTool === 'ruler'
+      ? 'crosshair'
+      : dragging && state.view.zoom > 1.001
+        ? 'grabbing'
+        : state.view.zoom > 1.001
+          ? 'grab'
+          : 'default';
+
   return (
-    <main className="canvas-area" ref={containerRef}>
+    <main className="canvas-stage" ref={containerRef}>
       {(!imgLoaded || loadingData) && (
         <div
           className="skeleton"
-          style={{ position: 'absolute', inset: 16, opacity: 0.22, pointerEvents: 'none' }}
+          style={{ position: 'absolute', inset: 24, opacity: 0.14, pointerEvents: 'none' }}
         />
       )}
 
       <canvas
         ref={bgCanvasRef}
-        className="canvas-el"
-        style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+        className="canvas-layer"
+        style={{ pointerEvents: 'none' }}
       />
       <canvas
         ref={fgCanvasRef}
-        className="canvas-el"
-        style={{ position: 'relative', zIndex: 2 }}
-        data-dragging={dragging && state.view.zoom > 1.001}
+        className="canvas-layer"
+        style={{ zIndex: 2, cursor: canvasCursor }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={() => {
           dragStartRef.current = null;
+          setZoneDragStart(null);
+          setZoneDrag(null);
           setDragging(false);
           setHovered(null);
           setCursorUv(null);
         }}
       />
 
-      {state.mode === 'match' && activeMatch && (
-        <div className="match-hud-banner">
+      <div className={`canvas-hud-top-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
+        {state.heatmap !== 'off' && (
+          <div className="legend-pill glass-island">
+            <span>Low</span>
+            <div className="heat-gradient-bar" />
+            <span>High</span>
+          </div>
+        )}
+
+        {cursorUv && worldCoord && (
+          <div className="legend-pill glass-island mono">
+            ({worldCoord.x.toFixed(0)}, {worldCoord.z.toFixed(0)})
+          </div>
+        )}
+      </div>
+
+      <div className={`canvas-hud-bottom-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
+        {scaleBar && (
+          <div className="scale-bar-pill glass-island" title="World scale at current zoom">
+            <span>{scaleBar.units}u</span>
+            <div className="scale-bar-line" style={{ width: scaleBar.px }} />
+          </div>
+        )}
+
+        <div className="zoom-stack glass-island" aria-label="Zoom controls">
+          <button type="button" className="zoom-btn" onClick={() => zoomStep(1)} title="Zoom in">
+            +
+          </button>
+          <div
+            className="mono"
+            style={{
+              fontSize: 10,
+              textAlign: 'center',
+              padding: '4px 0',
+              color: 'var(--accent-volt)',
+              borderBottom: '1px solid var(--border-subtle)',
+            }}
+          >
+            {state.view.zoom.toFixed(1)}×
+          </div>
+          <button type="button" className="zoom-btn" onClick={() => zoomStep(-1)} title="Zoom out">
+            −
+          </button>
           <button
             type="button"
-            className="sort-select"
-            onClick={() => dispatch({ type: 'SET_MODE', mode: 'explore' })}
+            className="zoom-btn"
+            onClick={() => flyTo(1, 0, 0)}
+            title="Reset zoom (R)"
+            style={{ fontSize: 10 }}
           >
-            ← Explore
+            1:1
           </button>
-          <span className="mono" style={{ color: '#00E5FF', fontWeight: 700 }}>
-            {activeMatch.id.slice(0, 8)}
-          </span>
-          <span style={{ color: '#94a3b8' }}>
-            {activeMatch.date} · {fmtTime(activeMatch.dur)} ·{' '}
-            {activeMatch.players.filter((p) => !p.bot).length}H{' '}
-            {activeMatch.players.filter((p) => p.bot).length}B
-          </span>
         </div>
-      )}
+      </div>
 
       {imgLoaded &&
         !loadingData &&
@@ -809,55 +1000,19 @@ export function CanvasView({
         isEmptyExplore &&
         state.heatmap === 'off' &&
         !state.exploreShowPaths && (
-          <div className="canvas-empty-banner">
-            No telemetry events match the active filter
+          <div className="empty-overlay">
+            <div className="empty-card glass-island">
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>No Visible Events</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Widen Date filters, enable Markers, or click a Preset in the bottom dock.
+              </div>
+            </div>
           </div>
         )}
 
-      {state.heatmap !== 'off' && (
-        <div className="heat-scale">
-          <span>Low</span>
-          <div className="heat-scale__bar" />
-          <span>High</span>
-        </div>
-      )}
-
-      {cursorUv && worldCoord && (
-        <div className="coord-hud">
-          UV ({cursorUv.u.toFixed(4)}, {cursorUv.v.toFixed(4)}) · World ({worldCoord.x.toFixed(1)},{' '}
-          {worldCoord.z.toFixed(1)})
-        </div>
-      )}
-
-      {scaleBar && (
-        <div className="scale-bar" title="World coordinate scale at current zoom">
-          <span className="mono">{scaleBar.units} units</span>
-          <div className="scale-bar__line" style={{ width: scaleBar.px }} />
-        </div>
-      )}
-
-      <div className="zoom-controls" aria-label="Zoom controls">
-        <button type="button" className="zoom-btn" onClick={() => zoomStep(1)} title="Zoom in">
-          +
-        </button>
-        <div className="zoom-label">{state.view.zoom.toFixed(1)}×</div>
-        <button type="button" className="zoom-btn" onClick={() => zoomStep(-1)} title="Zoom out">
-          −
-        </button>
-        <button
-          type="button"
-          className="zoom-btn"
-          onClick={() => flyTo(1, 0, 0)}
-          title="Reset zoom (R)"
-          style={{ fontSize: 11 }}
-        >
-          1:1
-        </button>
-      </div>
-
       {hovered && (
         <div
-          className="canvas-tooltip"
+          className="tooltip glass-island"
           style={{
             left: Math.min(hovered.clientX + 14, window.innerWidth - 220),
             top: Math.min(hovered.clientY + 14, window.innerHeight - 140),
@@ -865,44 +1020,50 @@ export function CanvasView({
         >
           {hovered.kind === 'cluster' && hovered.cluster ? (
             <>
-              <div className="tooltip__title">
-                <span>Cluster ({hovered.cluster.count} events)</span>
+              <div style={{ fontWeight: 700, color: 'var(--accent-volt)', marginBottom: 4 }}>
+                Hotspot ({hovered.cluster.count} events)
               </div>
-              <div className="tooltip__row">
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Kills / Deaths</span>
-                <span>
+                <span className="mono">
                   {hovered.cluster.counts.K} / {hovered.cluster.counts.D}
                 </span>
               </div>
-              <div className="tooltip__row">
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Storm / Loot</span>
-                <span>
+                <span className="mono">
                   {hovered.cluster.counts.S} / {hovered.cluster.counts.L}
                 </span>
               </div>
-              <div className="tooltip__hint">Click to zoom in &amp; unpack</div>
+              <div style={{ fontSize: 10, color: 'var(--accent-primary)', marginTop: 4 }}>
+                Click to zoom &amp; unpack
+              </div>
             </>
           ) : hovered.marker ? (
             <>
-              <div className="tooltip__title">
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 4 }}>
                 <span>{EVENT_LABELS[hovered.marker.code]}</span>
-                {hovered.marker.isDup && <span className="tooltip__dup">DUP</span>}
+                {hovered.marker.isDup && (
+                  <span className="badge-pill" style={{ color: 'var(--color-warning)' }}>
+                    DUP
+                  </span>
+                )}
               </div>
-              <div className="tooltip__row">
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Actor</span>
-                <span>{hovered.marker.isBot ? 'Bot' : 'Human'}</span>
+                <span className="mono">{hovered.marker.isBot ? 'Bot' : 'Human'}</span>
               </div>
-              <div className="tooltip__row">
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Time</span>
-                <span>{fmtTime(hovered.marker.t)}</span>
+                <span className="mono">{fmtTime(hovered.marker.t)}</span>
               </div>
-              <div className="tooltip__row">
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                 <span>Match</span>
-                <span>{hovered.marker.matchId.slice(0, 8)}</span>
+                <span className="mono">{hovered.marker.matchId.slice(0, 8)}</span>
               </div>
               {state.mode === 'explore' && hovered.marker.matchId && (
-                <div className="tooltip__hint">
-                  Click to open match at {fmtTime(hovered.marker.t)}
+                <div style={{ fontSize: 10, color: 'var(--accent-volt)', marginTop: 4 }}>
+                  Click to inspect at {fmtTime(hovered.marker.t)}
                 </div>
               )}
             </>

@@ -1,14 +1,50 @@
 import { ClusteredGroup, RenderClusterItem } from '../dsa/ClusterIndex';
 import { uvToScreen, ViewportFit } from '../lib/mapping';
 import { eventCategory, THEME } from '../lib/theme';
-import { EventCode, HitMarker, PlayerData } from '../types';
+import { EventCode, HitMarker, PlayerData, ProjectionMode } from '../types';
+
+const ISO_PIN_LIFT_PX = 14;
+
+function drawIsoStem(
+  ctx: CanvasRenderingContext2D,
+  baseSx: number,
+  baseSy: number,
+  topSy: number,
+  color: string,
+  alpha = 0.65
+): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(baseSx, baseSy, 3.2, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const grad = ctx.createLinearGradient(baseSx, baseSy, baseSx, topSy);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(255,255,255,0.85)');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(baseSx, baseSy);
+  ctx.lineTo(baseSx, topSy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function markerAccentColor(code: EventCode): string {
+  if (code === 'K' || code === 'BK') return THEME.killMarker.color;
+  if (code === 'D' || code === 'BD') return THEME.deathMarker.fillColor;
+  if (code === 'S') return THEME.stormMarker.color;
+  return THEME.lootMarker.color;
+}
 
 function drawKill(ctx: CanvasRenderingContext2D, sx: number, sy: number, scale: number): void {
   const s = THEME.killMarker.size * scale;
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(8, 11, 18, 0.85)';
-  ctx.lineWidth = THEME.killMarker.stroke * scale + 2;
+  ctx.strokeStyle = 'rgba(5, 7, 13, 0.9)';
+  ctx.lineWidth = THEME.killMarker.stroke * scale + 2.2;
   ctx.beginPath();
   ctx.moveTo(sx - s, sy - s);
   ctx.lineTo(sx + s, sy + s);
@@ -98,8 +134,12 @@ export function drawMarkerShape(
   ctx.restore();
 }
 
-function drawClusterBadge(ctx: CanvasRenderingContext2D, item: ClusteredGroup): void {
-  const r = Math.min(20, 8.5 + Math.log2(item.count) * 2.3);
+function drawClusterBadge(
+  ctx: CanvasRenderingContext2D,
+  item: ClusteredGroup,
+  projection: ProjectionMode
+): { drawSx: number; drawSy: number } {
+  const r = Math.min(20, 9.5 + Math.log2(item.count) * 2.2);
   const color =
     item.dominant === 'S'
       ? '#E040FB'
@@ -109,28 +149,37 @@ function drawClusterBadge(ctx: CanvasRenderingContext2D, item: ClusteredGroup): 
           ? '#FF6D00'
           : '#69F0AE';
 
+  const drawSx = item.sx;
+  const drawSy = projection === 'iso' ? item.sy - ISO_PIN_LIFT_PX : item.sy;
+
+  if (projection === 'iso') {
+    drawIsoStem(ctx, item.sx, item.sy, drawSy + r, color, 0.72);
+  }
+
   ctx.save();
   ctx.beginPath();
-  ctx.arc(item.sx, item.sy, r + 3, 0, Math.PI * 2);
+  ctx.arc(drawSx, drawSy, r + 3.5, 0, Math.PI * 2);
   ctx.fillStyle = color;
-  ctx.globalAlpha = 0.2;
+  ctx.globalAlpha = 0.16;
   ctx.fill();
 
-  ctx.globalAlpha = 0.94;
+  ctx.globalAlpha = 0.95;
   ctx.beginPath();
-  ctx.arc(item.sx, item.sy, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#0c1322';
+  ctx.arc(drawSx, drawSy, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(7, 11, 20, 0.92)';
   ctx.fill();
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.7;
   ctx.strokeStyle = color;
   ctx.stroke();
 
-  ctx.fillStyle = '#f1f5f9';
+  ctx.fillStyle = '#f8fafc';
   ctx.font = '700 10px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(item.count > 999 ? '999+' : String(item.count), item.sx, item.sy + 0.5);
+  ctx.fillText(item.count > 999 ? '999+' : String(item.count), drawSx, drawSy + 0.5);
   ctx.restore();
+
+  return { drawSx, drawSy };
 }
 
 export interface MarkerFilterOptions {
@@ -152,7 +201,8 @@ export function renderMatchMarkers(
   zoom: number,
   panX: number,
   panY: number,
-  opts: MarkerFilterOptions
+  opts: MarkerFilterOptions,
+  projection: ProjectionMode = '2d'
 ): HitMarker[] {
   const hits: HitMarker[] = [];
 
@@ -168,25 +218,34 @@ export function renderMatchMarkers(
       const cat = eventCategory(code);
       if (!opts.eventToggles[cat]) continue;
 
-      const { sx, sy } = uvToScreen(u, v, fit, zoom, panX, panY);
-      const alpha = (dup === 1 ? 0.55 : 0.95) * (isDimmed ? 0.25 : 1);
-      drawMarkerShape(ctx, code, sx, sy, 1.0, alpha);
+      const { sx: baseSx, sy: baseSy } = uvToScreen(u, v, fit, zoom, panX, panY, projection);
+      const drawSx = baseSx;
+      const drawSy = projection === 'iso' ? baseSy - ISO_PIN_LIFT_PX : baseSy;
+      const alpha = (dup === 1 ? 0.55 : 0.96) * (isDimmed ? 0.25 : 1);
+
+      if (projection === 'iso') {
+        drawIsoStem(ctx, baseSx, baseSy, drawSy + 4, markerAccentColor(code), alpha * 0.65);
+      }
+
+      drawMarkerShape(ctx, code, drawSx, drawSy, 1.0, alpha);
 
       if ((cat === 'D' || cat === 'S') && currentT - t >= 0 && currentT - t <= 2.5) {
         const progress = (currentT - t) / 2.5;
         ctx.save();
-        ctx.globalAlpha = (1 - progress) * 0.7;
+        ctx.globalAlpha = (1 - progress) * 0.72;
         ctx.strokeStyle = cat === 'S' ? THEME.stormMarker.color : THEME.deathMarker.fillColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(sx, sy, 6 + progress * 22, 0, Math.PI * 2);
+        ctx.arc(baseSx, baseSy, 6 + progress * 22, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
       hits.push({
-        sx,
-        sy,
+        sx: drawSx,
+        sy: drawSy,
+        baseSx,
+        baseSy,
         u,
         v,
         t,
@@ -203,64 +262,59 @@ export function renderMatchMarkers(
 }
 
 /**
- * Layer 4 (Explore mode): Draw R-Tree culled & zoom-clustered aggregate events.
+ * Layer 4 (Explore mode): Draw R-Tree culled & non-overlapping clustered aggregate events.
  */
 export function renderClusteredAggregateMarkers(
   ctx: CanvasRenderingContext2D,
-  items: RenderClusterItem[]
+  items: RenderClusterItem[],
+  projection: ProjectionMode = '2d'
 ): { clusters: ClusteredGroup[]; singles: HitMarker[] } {
   const clusters: ClusteredGroup[] = [];
   const singles: HitMarker[] = [];
 
-  // Pass 1: single Loot markers underneath
+  const emitSingle = (item: Extract<RenderClusterItem, { kind: 'single' }>, scale: number, alpha: number) => {
+    const drawSx = item.sx;
+    const drawSy = projection === 'iso' ? item.sy - ISO_PIN_LIFT_PX : item.sy;
+    if (projection === 'iso') {
+      drawIsoStem(ctx, item.sx, item.sy, drawSy + 4, markerAccentColor(item.ev.code), alpha * 0.6);
+    }
+    drawMarkerShape(ctx, item.ev.code, drawSx, drawSy, scale, alpha);
+    singles.push({
+      sx: drawSx,
+      sy: drawSy,
+      baseSx: item.sx,
+      baseSy: item.sy,
+      u: item.ev.u,
+      v: item.ev.v,
+      t: item.ev.t,
+      code: item.ev.code,
+      isBot: item.ev.isBot,
+      isDup: item.ev.isDup,
+      matchId: item.ev.matchId,
+    });
+  };
+
   for (const item of items) {
     if (item.kind === 'single' && item.ev.code === 'L') {
-      drawMarkerShape(ctx, item.ev.code, item.sx, item.sy, 0.72, item.ev.isDup ? 0.35 : 0.68);
-      singles.push({
-        sx: item.sx,
-        sy: item.sy,
-        u: item.ev.u,
-        v: item.ev.v,
-        t: item.ev.t,
-        code: item.ev.code,
-        isBot: item.ev.isBot,
-        isDup: item.ev.isDup,
-        matchId: item.ev.matchId,
-      });
+      emitSingle(item, 0.72, item.ev.isDup ? 0.35 : 0.7);
     }
   }
 
-  // Pass 2: single Combat & Storm markers
   for (const item of items) {
     if (item.kind === 'single' && item.ev.code !== 'L') {
       const cat = eventCategory(item.ev.code);
-      drawMarkerShape(
-        ctx,
-        item.ev.code,
-        item.sx,
-        item.sy,
-        cat === 'S' ? 1.0 : 0.85,
-        item.ev.isDup ? 0.45 : 0.92
-      );
-      singles.push({
-        sx: item.sx,
-        sy: item.sy,
-        u: item.ev.u,
-        v: item.ev.v,
-        t: item.ev.t,
-        code: item.ev.code,
-        isBot: item.ev.isBot,
-        isDup: item.ev.isDup,
-        matchId: item.ev.matchId,
-      });
+      emitSingle(item, cat === 'S' ? 1.05 : 0.88, item.ev.isDup ? 0.45 : 0.94);
     }
   }
 
-  // Pass 3: cluster badges on top
   for (const item of items) {
     if (item.kind === 'cluster') {
-      drawClusterBadge(ctx, item);
-      clusters.push(item);
+      const { drawSx, drawSy } = drawClusterBadge(ctx, item, projection);
+      clusters.push({
+        ...item,
+        sx: drawSx,
+        sy: drawSy,
+      });
     }
   }
 
