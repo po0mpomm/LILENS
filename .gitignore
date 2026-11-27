@@ -1,0 +1,12 @@
+player_data/
+data/raw/
+node_modules/
+dist/
+.DS_Store
+*.pyc
+__pycache__/
+.env
+.vercel
+analyze.py
+tsconfig.tsbuildinfo
+Product Engineer- Written Test- LILA (1).pdf

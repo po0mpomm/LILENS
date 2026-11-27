@@ -1,0 +1,182 @@
+{
+  "files_read": 1243,
+  "rows_read": 89104,
+  "rows_after_pos_dedupe": 88894,
+  "matches": 796,
+  "unique_humans": 245,
+  "unique_bots": 94,
+  "days": [
+    {
+      "iso": "2026-02-10",
+      "label": "Feb 10",
+      "matches": 284,
+      "partial": false
+    },
+    {
+      "iso": "2026-02-11",
+      "label": "Feb 11",
+      "matches": 201,
+      "partial": false
+    },
+    {
+      "iso": "2026-02-12",
+      "label": "Feb 12",
+      "matches": 162,
+      "partial": false
+    },
+    {
+      "iso": "2026-02-13",
+      "label": "Feb 13",
+      "matches": 112,
+      "partial": false
+    },
+    {
+      "iso": "2026-02-14",
+      "label": "Feb 14",
+      "matches": 37,
+      "partial": true
+    }
+  ],
+  "event_counts": {
+    "Position": 51347,
+    "BotPosition": 21712,
+    "Loot": 12885,
+    "BotKill": 2415,
+    "BotKilled": 700,
+    "KilledByStorm": 39,
+    "Kill": 3,
+    "Killed": 3
+  },
+  "flagged_duplicates": 1505,
+  "collapsed_position_duplicates": 210,
+  "uv_ranges": {
+    "AmbroseValley": {
+      "u": [
+        0.05,
+        0.7464
+      ],
+      "v": [
+        0.1033,
+        0.9264
+      ]
+    },
+    "GrandRift": {
+      "u": [
+        0.1103,
+        0.9408
+      ],
+      "v": [
+        0.1652,
+        0.7919
+      ]
+    },
+    "Lockdown": {
+      "u": [
+        0.0934,
+        0.8484
+      ],
+      "v": [
+        0.2149,
+        0.8292
+      ]
+    }
+  },
+  "maps": {
+    "AmbroseValley": {
+      "image": "maps/AmbroseValley.webp",
+      "w": 2048,
+      "h": 2048,
+      "scale": 900.0,
+      "originX": -370.0,
+      "originZ": -473.0
+    },
+    "GrandRift": {
+      "image": "maps/GrandRift.webp",
+      "w": 2048,
+      "h": 2046,
+      "scale": 581.0,
+      "originX": -290.0,
+      "originZ": -290.0
+    },
+    "Lockdown": {
+      "image": "maps/Lockdown.webp",
+      "w": 2048,
+      "h": 2048,
+      "scale": 1000.0,
+      "originX": -500.0,
+      "originZ": -500.0
+    }
+  },
+  "match_duration_s": {
+    "min": 13,
+    "median": 382.0,
+    "max": 890
+  },
+  "matches_by_human_count": {
+    "0": 16,
+    "1": 779,
+    "2+": 1
+  },
+  "n1_numeric_ids_with_position": {
+    "ids": [
+      "1379",
+      "1402",
+      "1429"
+    ],
+    "rows": 636,
+    "matches": 17
+  },
+  "n5_multi_day_matches": {
+    "ac049b28-8116-4ff1-9e60-4be0537b8cc9.nakama-0": {
+      "February_10": 88,
+      "February_11": 271
+    }
+  },
+  "n8_duplicate_file_across_folders": {
+    "cfa03e9f-81f6-41ef-a0fa-30c7e830f4ed_ac049b28-8116-4ff1-9e60-4be0537b8cc9.nakama-0": [
+      "February_10",
+      "February_11"
+    ]
+  },
+  "n7_tiny_journeys_le_5_rows": [
+    {
+      "match_id": "0a20a181-247f-41e8-822d-a7d4b004ce21.nakama-0",
+      "user_id": "b3340cc5-c9fa-4108-b56d-0728bc978a22",
+      "rows": 3
+    },
+    {
+      "match_id": "85f53074-77ee-4b30-b5e4-68fe107e054f.nakama-0",
+      "user_id": "94d042cb-a0f2-45f3-bdca-42fab73cfef5",
+      "rows": 2
+    },
+    {
+      "match_id": "8a1e376c-a3c7-4863-a8c0-7f59220020de.nakama-0",
+      "user_id": "1429",
+      "rows": 4
+    },
+    {
+      "match_id": "8bb25783-7de1-4a2f-899d-2c8bb3789d32.nakama-0",
+      "user_id": "1429",
+      "rows": 2
+    },
+    {
+      "match_id": "9b982ee6-e84b-4133-93f6-16725fca348f.nakama-0",
+      "user_id": "73616084-1001-4da2-89d9-76c59eaaefbd",
+      "rows": 2
+    },
+    {
+      "match_id": "a7a60c42-249b-4fab-855c-7c0a969b5f76.nakama-0",
+      "user_id": "b7144326-8fb1-4b46-9f64-cb4789961e6e",
+      "rows": 2
+    },
+    {
+      "match_id": "f23d2181-4ad5-4ca7-9446-2113c1bc2b2d.nakama-0",
+      "user_id": "b69ca9d6-d27d-4a61-b6d8-6e747cee8f79",
+      "rows": 5
+    }
+  ],
+  "size_stats": {
+    "index_kb": 129.99,
+    "max_match_kb": 24.24
+  }
+}
