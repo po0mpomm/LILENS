@@ -310,12 +310,24 @@ export function CanvasView({
     mapInfo,
   ]);
 
+  // Resize backing canvas bitmaps ONLY when viewport size changes (prevents 60fps reallocation during playback)
+  useEffect(() => {
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.max(1, Math.floor(size.w * dpr));
+    const targetH = Math.max(1, Math.floor(size.h * dpr));
+    for (const canvas of [bgCanvasRef.current, fgCanvasRef.current]) {
+      if (!canvas) continue;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    }
+  }, [bgCanvasRef, fgCanvasRef, size.w, size.h]);
+
   useEffect(() => {
     const bg = bgCanvasRef.current;
     if (!bg || !mapImg || !imgLoaded) return;
     const dpr = window.devicePixelRatio || 1;
-    bg.width = Math.max(1, Math.floor(size.w * dpr));
-    bg.height = Math.max(1, Math.floor(size.h * dpr));
     const ctx = bg.getContext('2d');
     if (!ctx) return;
 
@@ -352,8 +364,6 @@ export function CanvasView({
     const fg = fgCanvasRef.current;
     if (!fg || !mapImg || !imgLoaded) return;
     const dpr = window.devicePixelRatio || 1;
-    fg.width = Math.max(1, Math.floor(size.w * dpr));
-    fg.height = Math.max(1, Math.floor(size.h * dpr));
     const ctx = fg.getContext('2d');
     if (!ctx) return;
 
@@ -861,11 +871,9 @@ export function CanvasView({
       const cl = hovered.cluster;
       const oldZoom = state.view.zoom;
       const newZoom = Math.min(8.0, Number((oldZoom * 2.2).toFixed(2)));
-      const anchor = uvToScreen(cl.u, cl.v, fit, oldZoom, state.view.panX, state.view.panY, '2d');
-      const rawPanX =
-        size.w / 2 - fit.baseX - ((anchor.sx - fit.baseX - state.view.panX) / oldZoom) * newZoom;
-      const rawPanY =
-        size.h / 2 - fit.baseY - ((anchor.sy - fit.baseY - state.view.panY) / oldZoom) * newZoom;
+      const atZeroPan = uvToScreen(cl.u, cl.v, fit, newZoom, 0, 0, state.projection);
+      const rawPanX = size.w / 2 - atZeroPan.sx;
+      const rawPanY = size.h / 2 - atZeroPan.sy;
       const clamped = clampPan(rawPanX, rawPanY, newZoom, fit, size.w, size.h);
       setHovered(null);
       flyTo(newZoom, clamped.panX, clamped.panY);

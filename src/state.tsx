@@ -124,19 +124,43 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, projection: action.projection };
     case 'SET_TOOL':
       return { ...state, activeTool: action.tool };
-    case 'SET_ZONE_RECT':
+    case 'SET_ZONE_RECT': {
+      const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
       return {
         ...state,
         zoneRect: action.zone,
         rightTab: action.zone ? 'metrics' : state.rightTab,
         rightOpen: action.zone ? true : state.rightOpen,
+        leftOpen: action.zone && mobile ? false : state.leftOpen,
       };
-    case 'TOGGLE_LEFT_PANEL':
-      return { ...state, leftOpen: action.open ?? !state.leftOpen };
-    case 'TOGGLE_RIGHT_PANEL':
-      return { ...state, rightOpen: action.open ?? !state.rightOpen };
-    case 'SET_RIGHT_TAB':
-      return { ...state, rightTab: action.tab, rightOpen: true };
+    }
+    case 'TOGGLE_LEFT_PANEL': {
+      const nextLeft = action.open ?? !state.leftOpen;
+      const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      return {
+        ...state,
+        leftOpen: nextLeft,
+        rightOpen: nextLeft && mobile ? false : state.rightOpen,
+      };
+    }
+    case 'TOGGLE_RIGHT_PANEL': {
+      const nextRight = action.open ?? !state.rightOpen;
+      const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      return {
+        ...state,
+        rightOpen: nextRight,
+        leftOpen: nextRight && mobile ? false : state.leftOpen,
+      };
+    }
+    case 'SET_RIGHT_TAB': {
+      const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      return {
+        ...state,
+        rightTab: action.tab,
+        rightOpen: true,
+        leftOpen: mobile ? false : state.leftOpen,
+      };
+    }
     case 'APPLY_PRESET': {
       const matches = action.index.matches;
       const maxDur = action.index.maxDur || 900;
@@ -347,7 +371,7 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
 
   useEffect(() => {
-    if (!state.map) return;
+    if (!state.map || state.playback.playing) return;
     const query = serializeStateToQuery(state);
     if (window.location.search !== query) {
       window.history.replaceState(null, '', `${window.location.pathname}${query}`);
@@ -364,6 +388,7 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
     state.clusterMarkers,
     state.showDuplicates,
     state.playback.speed,
+    state.playback.playing,
     Math.round(state.playback.t),
   ]);
 

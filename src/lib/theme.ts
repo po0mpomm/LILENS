@@ -22,7 +22,7 @@ export const THEME = {
     stroke: 2.4,
   },
   deathMarker: {
-    fillColor: '#FF1744',
+    fillColor: '#FF6D00',
     strokeColor: '#FFFFFF',
     radius: 6,
     stroke: 1.5,

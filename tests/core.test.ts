@@ -3,6 +3,7 @@ import { clampPan, fitMapToViewport, screenToUv, uvToScreen, uvToWorld, uvWorldD
 import { getPlayerDeathTime, positionAtTime } from '../src/lib/interp';
 import { buildExploreGridFromEvents, buildMatchGrid, GRID_SIZE, sumGrids, sumTimedTrafficGrids, uvToGridIndex } from '../src/lib/heat';
 import { parseStateFromQuery, serializeStateToQuery } from '../src/lib/url';
+import { THEME } from '../src/lib/theme';
 import { PackedHilbertRTree } from '../src/dsa/SpatialIndex';
 import { clusterVisibleEvents } from '../src/dsa/ClusterIndex';
 import { gaussianBlurKDE } from '../src/dsa/GaussianKDE';
@@ -35,6 +36,15 @@ describe('mapping.ts (dynamic MapInfo)', () => {
     const isoBack = screenToUv(isoScreen.sx, isoScreen.sy, fit, 2.3, -120, 65, 'iso');
     expect(isoBack.u).toBeCloseTo(0.37, 5);
     expect(isoBack.v).toBeCloseTo(0.64, 5);
+
+    // Closed-form cluster focus centering in 2.5D Isometric mode
+    const atZeroPan = uvToScreen(0.37, 0.64, fit, 3.0, 0, 0, 'iso');
+    const panToCenter = uvToScreen(0.37, 0.64, fit, 3.0, 640 - atZeroPan.sx, 360 - atZeroPan.sy, 'iso');
+    expect(panToCenter.sx).toBeCloseTo(640, 4);
+    expect(panToCenter.sy).toBeCloseTo(360, 4);
+
+    // Distinct marker hues between Kills and Deaths
+    expect(THEME.deathMarker.fillColor).not.toBe(THEME.killMarker.color);
   });
 
   it('preserves non-square aspect ratio dynamically', () => {
