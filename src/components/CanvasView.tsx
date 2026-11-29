@@ -870,6 +870,9 @@ export function CanvasView({
         committed.v1 - committed.v0 > 0.01
       ) {
         dispatch({ type: 'SET_ZONE_RECT', zone: committed });
+        if (state.activeTool === 'zone') {
+          dispatch({ type: 'SET_TOOL', tool: 'pan' });
+        }
       }
       return;
     }
@@ -999,6 +1002,47 @@ export function CanvasView({
       )}
 
       <div className={`canvas-hud-top-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
+        {state.zoneRect && (
+          <button
+            type="button"
+            className="legend-pill glass-island mono"
+            onClick={() => dispatch({ type: 'SET_ZONE_RECT', zone: null })}
+            title="Remove active Zone Box (Esc)"
+            style={{
+              cursor: 'pointer',
+              borderColor: 'var(--accent-volt)',
+              color: 'var(--accent-volt)',
+              fontWeight: 700,
+            }}
+          >
+            <span>ZONE</span>
+            <span>× Clear</span>
+          </button>
+        )}
+
+        {state.activeTool === 'ruler' && rulerStart && (
+          <button
+            type="button"
+            className="legend-pill glass-island mono"
+            onClick={() => {
+              setRulerStart(null);
+              setRulerEnd(null);
+              setRulerPinned(false);
+              dispatch({ type: 'SET_TOOL', tool: 'pan' });
+            }}
+            title="Clear distance ruler (Esc)"
+            style={{
+              cursor: 'pointer',
+              borderColor: 'var(--accent-volt)',
+              color: 'var(--accent-volt)',
+              fontWeight: 700,
+            }}
+          >
+            <span>RULER</span>
+            <span>× Clear</span>
+          </button>
+        )}
+
         {state.heatmap !== 'off' && (
           <div className="legend-pill glass-island">
             <span>Low</span>

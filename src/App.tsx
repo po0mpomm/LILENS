@@ -210,8 +210,8 @@ function AppShell() {
 
       if (e.key === 'Escape') {
         if (helpOpen) setHelpOpen(false);
-        else if (state.activeTool !== 'pan') dispatch({ type: 'SET_TOOL', tool: 'pan' });
         else if (state.zoneRect) dispatch({ type: 'SET_ZONE_RECT', zone: null });
+        else if (state.activeTool !== 'pan') dispatch({ type: 'SET_TOOL', tool: 'pan' });
         return;
       }
       if (e.key === 'v' || e.key === 'V') {
