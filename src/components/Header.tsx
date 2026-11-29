@@ -48,107 +48,109 @@ export function Header({
   };
 
   return (
-    <header className="top-command-pill glass-island" aria-label="Primary telemetry command bar">
-      <div className="brand-mark">
-        <span className="brand-pulse" aria-hidden="true" />
-        <span className="brand-title">LILA BLACK</span>
-        <span className="brand-tag">HUD</span>
-      </div>
+    <header className="top-command-pill" aria-label="Primary telemetry command bar">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="brand-mark">
+          <span className="brand-pulse" aria-hidden="true" />
+          <span className="brand-title">LILA BLACK</span>
+          <span className="brand-tag">TELEMETRY</span>
+        </div>
 
-      <span className="pill-sep" />
+        <span className="pill-sep" />
 
-      <select
-        className="pill-select"
-        aria-label="Select map"
-        value={state.map ?? ''}
-        onChange={(e) => {
-          if (e.target.value) {
-            dispatch({ type: 'SET_MAP', map: e.target.value as MapId, maxDur: indexData?.maxDur });
-          }
-        }}
-      >
-        {mapOptions.map((m) => (
-          <option key={m.id} value={m.id} style={{ background: '#0c1220', color: '#f1f5f9' }}>
-            {m.id} ({m.count})
-          </option>
-        ))}
-      </select>
-
-      <div className="segmented-pill" role="group" aria-label="Visualization mode">
-        <button
-          type="button"
-          className={`seg-btn ${state.mode === 'explore' ? 'active-cyan' : ''}`}
-          aria-pressed={state.mode === 'explore'}
-          onClick={() => handleModeSwitch('explore')}
-        >
-          Explore
-        </button>
-        <button
-          type="button"
-          className={`seg-btn ${state.mode === 'match' ? 'active-cyan' : ''}`}
-          aria-pressed={state.mode === 'match'}
-          disabled={!state.matchId && filteredMatches.length === 0}
-          onClick={() => handleModeSwitch('match')}
-        >
-          Match
-        </button>
-      </div>
-
-      <div className="segmented-pill" role="group" aria-label="Map projection">
-        <button
-          type="button"
-          className={`seg-btn ${state.projection === '2d' ? 'active-volt' : ''}`}
-          aria-pressed={state.projection === '2d'}
-          onClick={() => dispatch({ type: 'SET_PROJECTION', projection: '2d' })}
-          title="Top-down orthographic 2D projection"
-        >
-          2D
-        </button>
-        <button
-          type="button"
-          className={`seg-btn ${state.projection === 'iso' ? 'active-volt' : ''}`}
-          aria-pressed={state.projection === 'iso'}
-          onClick={() => dispatch({ type: 'SET_PROJECTION', projection: 'iso' })}
-          title="Elevated 2.5D Isometric spatial projection (I)"
-        >
-          2.5D
-        </button>
-      </div>
-
-      <span className="pill-sep" />
-
-      <div role="group" aria-label="Canvas tools" style={{ display: 'flex', gap: 3 }}>
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`tool-btn ${state.activeTool === t.id ? 'active' : ''}`}
-            aria-pressed={state.activeTool === t.id}
-            onClick={() => dispatch({ type: 'SET_TOOL', tool: t.id })}
-            title={
-              t.id === 'zone'
-                ? 'Draw a spatial Zone Box to inspect POI loot-to-kill ratios (Z or Shift+Drag)'
-                : t.id === 'ruler'
-                  ? 'Measure world distance between two map points (M)'
-                  : 'Pan & zoom canvas (V)'
+        <select
+          className="pill-select"
+          aria-label="Select map"
+          value={state.map ?? ''}
+          onChange={(e) => {
+            if (e.target.value) {
+              dispatch({ type: 'SET_MAP', map: e.target.value as MapId, maxDur: indexData?.maxDur });
             }
-          >
-            <span>{t.label}</span>
-            <span className="mono" style={{ opacity: 0.65, fontSize: 9 }}>
-              {t.keyHint}
-            </span>
-          </button>
-        ))}
+          }}
+        >
+          {mapOptions.map((m) => (
+            <option key={m.id} value={m.id} style={{ background: '#121216', color: '#ededec' }}>
+              {m.id} ({m.count})
+            </option>
+          ))}
+        </select>
       </div>
 
-      <span className="pill-sep" />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="segmented-pill" role="group" aria-label="Visualization mode">
+          <button
+            type="button"
+            className={`seg-btn ${state.mode === 'explore' ? 'active-cyan' : ''}`}
+            aria-pressed={state.mode === 'explore'}
+            onClick={() => handleModeSwitch('explore')}
+          >
+            Explore
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${state.mode === 'match' ? 'active-cyan' : ''}`}
+            aria-pressed={state.mode === 'match'}
+            disabled={!state.matchId && filteredMatches.length === 0}
+            onClick={() => handleModeSwitch('match')}
+          >
+            Match
+          </button>
+        </div>
 
-      <div style={{ display: 'flex', gap: 5 }}>
+        <div className="segmented-pill" role="group" aria-label="Map projection">
+          <button
+            type="button"
+            className={`seg-btn ${state.projection === '2d' ? 'active-volt' : ''}`}
+            aria-pressed={state.projection === '2d'}
+            onClick={() => dispatch({ type: 'SET_PROJECTION', projection: '2d' })}
+            title="Top-down orthographic 2D projection"
+          >
+            2D
+          </button>
+          <button
+            type="button"
+            className={`seg-btn ${state.projection === 'iso' ? 'active-volt' : ''}`}
+            aria-pressed={state.projection === 'iso'}
+            onClick={() => dispatch({ type: 'SET_PROJECTION', projection: 'iso' })}
+            title="Elevated 2.5D Isometric spatial projection (I)"
+          >
+            2.5D
+          </button>
+        </div>
+
+        <span className="pill-sep" />
+
+        <div role="group" aria-label="Canvas tools" style={{ display: 'flex', gap: 2 }}>
+          {TOOLS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`tool-btn ${state.activeTool === t.id ? 'active' : ''}`}
+              aria-pressed={state.activeTool === t.id}
+              onClick={() => dispatch({ type: 'SET_TOOL', tool: t.id })}
+              title={
+                t.id === 'zone'
+                  ? 'Draw a spatial Zone Box to inspect POI loot-to-kill ratios (Z or Shift+Drag)'
+                  : t.id === 'ruler'
+                    ? 'Measure world distance between two map points (M)'
+                    : 'Pan & zoom canvas (V)'
+              }
+            >
+              <span>{t.label}</span>
+              <span className="mono" style={{ opacity: 0.45, fontSize: 9 }}>
+                {t.keyHint}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button
           type="button"
           className="icon-btn"
           onClick={onExportPng}
-          title="Export current HUD map view as PNG"
+          title="Export current map view as PNG"
         >
           Export
         </button>

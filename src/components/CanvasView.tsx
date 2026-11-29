@@ -175,9 +175,14 @@ export function CanvasView({
     const mh = mapInfo?.h ?? 2048;
     const desktop = size.w >= 768;
     const narrow = size.w <= 1220;
-    const leftPad = desktop && state.leftOpen ? (narrow ? 268 : 302) : 24;
-    const rightPad = desktop && state.rightOpen ? (narrow ? 292 : 326) : 24;
-    return fitMapToViewport(size.w, size.h, mw, mh, { left: leftPad, right: rightPad });
+    const leftPad = desktop && state.leftOpen ? (narrow ? 258 : 284) : 20;
+    const rightPad = desktop && state.rightOpen ? (narrow ? 280 : 308) : 20;
+    return fitMapToViewport(size.w, size.h, mw, mh, {
+      left: leftPad,
+      right: rightPad,
+      top: 56,
+      bottom: 64,
+    });
   }, [size.w, size.h, mapInfo?.w, mapInfo?.h, state.leftOpen, state.rightOpen]);
 
   const viewRef = useRef(state.view);
@@ -216,10 +221,10 @@ export function CanvasView({
     if (!mapInfo || state.view.zoom <= 1.35) return null;
     const w = 104;
     const h = Math.round(w * (mapInfo.h / mapInfo.w));
-    const rightOffset = state.rightOpen ? (size.w <= 1220 ? 296 : 330) : 18;
+    const rightOffset = state.rightOpen ? (size.w <= 1220 ? 280 : 306) : 16;
     return {
-      x: Math.max(16, size.w - rightOffset - w - 50),
-      y: Math.max(76, size.h - h - 90),
+      x: Math.max(16, size.w - rightOffset - w - 44),
+      y: Math.max(60, size.h - h - 64),
       w,
       h,
     };
@@ -981,6 +986,17 @@ export function CanvasView({
           setCursorUv(null);
         }}
       />
+
+      {state.map && mapInfo && (
+        <div className={`canvas-editorial-stamp ${state.leftOpen ? '' : 'left-collapsed'}`}>
+          <div className="editorial-map-name">
+            {state.map.replace(/([a-z])([A-Z])/g, '$1 $2')}
+          </div>
+          <div className="editorial-map-sub">
+            {mapInfo.scale}U SECTOR · {state.projection === 'iso' ? '2.5D ISO' : '2D ORTHO'}
+          </div>
+        </div>
+      )}
 
       <div className={`canvas-hud-top-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
         {state.heatmap !== 'off' && (

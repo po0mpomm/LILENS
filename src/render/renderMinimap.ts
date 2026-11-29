@@ -23,7 +23,7 @@ export function applyMapProjection(
 
 /**
  * Layer 1: Draw the minimap image, optional contrast dimmer, optional 8x8 tactical sector grid,
- * and subtle HUD corner brackets framing the map perimeter (supports 2D & 2.5D Isometric).
+ * and clean studio cartography ticks (supports 2D & 2.5D Isometric).
  */
 export function renderMinimap(
   ctx: CanvasRenderingContext2D,
@@ -46,14 +46,14 @@ export function renderMinimap(
 
   if (projection === 'iso') {
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 229, 255, 0.22)';
-    ctx.shadowBlur = 32;
-    ctx.fillStyle = '#060a14';
-    ctx.fillRect(x + 6, y + 12, w, h);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = 36;
+    ctx.fillStyle = '#070709';
+    ctx.fillRect(x + 8, y + 14, w, h);
     ctx.restore();
 
-    ctx.fillStyle = 'rgba(210, 255, 0, 0.06)';
-    ctx.fillRect(x + 3, y + 6, w, h);
+    ctx.fillStyle = 'rgba(209, 255, 0, 0.08)';
+    ctx.fillRect(x + 2, y + 4, w, h);
   }
 
   ctx.imageSmoothingEnabled = true;
@@ -61,7 +61,7 @@ export function renderMinimap(
   ctx.drawImage(img, x, y, w, h);
 
   if (mapDim > 0) {
-    ctx.fillStyle = `rgba(5, 7, 13, ${Math.min(0.78, mapDim)})`;
+    ctx.fillStyle = `rgba(9, 9, 11, ${Math.min(0.8, mapDim)})`;
     ctx.fillRect(x, y, w, h);
   }
 
@@ -69,7 +69,7 @@ export function renderMinimap(
     const sectors = 8;
     const cellW = w / sectors;
     const cellH = h / sectors;
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.16)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 1; i < sectors; i++) {
@@ -80,8 +80,8 @@ export function renderMinimap(
     }
     ctx.stroke();
 
-    ctx.font = '600 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = 'rgba(0, 229, 255, 0.45)';
+    ctx.font = '500 9px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
     ctx.textBaseline = 'top';
     for (let c = 0; c < sectors; c++) {
       for (let r = 0; r < sectors; r++) {
@@ -90,26 +90,25 @@ export function renderMinimap(
     }
   }
 
-  ctx.strokeStyle = projection === 'iso' ? 'rgba(210, 255, 0, 0.22)' : 'rgba(255, 255, 255, 0.09)';
+  // Hairline cartographic frame + subtle 8-division perimeter graduation ticks
+  ctx.strokeStyle = projection === 'iso' ? 'rgba(209, 255, 0, 0.25)' : 'rgba(255, 255, 255, 0.1)';
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, w, h);
 
-  const b = 14;
-  ctx.strokeStyle = projection === 'iso' ? 'rgba(210, 255, 0, 0.72)' : 'rgba(0, 229, 255, 0.55)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = projection === 'iso' ? 'rgba(209, 255, 0, 0.55)' : 'rgba(255, 255, 255, 0.24)';
   ctx.beginPath();
-  ctx.moveTo(x, y + b);
-  ctx.lineTo(x, y);
-  ctx.lineTo(x + b, y);
-  ctx.moveTo(x + w - b, y);
-  ctx.lineTo(x + w, y);
-  ctx.lineTo(x + w, y + b);
-  ctx.moveTo(x, y + h - b);
-  ctx.lineTo(x, y + h);
-  ctx.lineTo(x + b, y + h);
-  ctx.moveTo(x + w - b, y + h);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x + w, y + h - b);
+  for (let i = 0; i <= 8; i++) {
+    const px = x + (w * i) / 8;
+    const py = y + (h * i) / 8;
+    ctx.moveTo(px, y);
+    ctx.lineTo(px, y - 5);
+    ctx.moveTo(px, y + h);
+    ctx.lineTo(px, y + h + 5);
+    ctx.moveTo(x, py);
+    ctx.lineTo(x - 5, py);
+    ctx.moveTo(x + w, py);
+    ctx.lineTo(x + w + 5, py);
+  }
   ctx.stroke();
 
   ctx.restore();

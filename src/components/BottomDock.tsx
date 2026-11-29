@@ -24,7 +24,7 @@ export function BottomDock({ indexData, displayedMatches, activeMatch }: BottomD
   }
 
   return (
-    <nav className="bottom-dock glass-island" aria-label="1-Click Designer Presets">
+    <nav className="bottom-dock" aria-label="1-Click Designer Presets">
       {PRESETS.map((p) => (
         <button
           key={p.id}

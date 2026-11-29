@@ -42,7 +42,7 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
   };
 
   return (
-    <footer className="bottom-dock playback-dock glass-island" aria-label="Match timeline playback">
+    <footer className="bottom-dock playback-dock" aria-label="Match timeline playback">
       <button
         type="button"
         className="icon-btn"
@@ -95,13 +95,19 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
             className="glass-island mono"
             style={{
               position: 'absolute',
-              bottom: 24,
+              bottom: 'calc(100% + 12px)',
               left: `${hoverTip.pct}%`,
               transform: 'translateX(-50%)',
-              padding: '2px 6px',
+              padding: '3px 7px',
               borderRadius: 6,
-              fontSize: 10,
+              fontSize: 10.5,
+              fontWeight: 700,
+              lineHeight: 1.2,
+              whiteSpace: 'nowrap',
+              background: 'rgba(5, 7, 13, 0.94)',
+              borderColor: 'var(--border-volt)',
               color: 'var(--accent-volt)',
+              zIndex: 60,
               pointerEvents: 'none',
             }}
           >
@@ -136,7 +142,7 @@ export function PlaybackBar({ match }: { match: MatchData | null }) {
           step={0.5}
           value={Math.min(state.playback.t, dur)}
           style={{
-            background: `linear-gradient(to right, #D2FF00 0%, #D2FF00 ${pct}%, #1a263f ${pct}%, #1a263f 100%)`,
+            background: `linear-gradient(to right, #d1ff00 0%, #d1ff00 ${pct}%, #232329 ${pct}%, #232329 100%)`,
           }}
           onChange={(e) =>
             dispatch({
