@@ -1,22 +1,22 @@
 <div align="center">
 
-<img src="docs/assets/hero-banner.svg" alt="LILA BLACK — Tactical Telemetry & Player Journey Visualizer" width="100%" />
+<img src="docs/assets/hero-banner.svg" alt="LILA BLACK — Swiss Pit-Wall Spatial Telemetry Visualizer" width="100%" />
 
 <br/><br/>
 
-[![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![React](https://img.shields.io/badge/React-19-00D8FF?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Python](https://img.shields.io/badge/Python-3.10+-FFD43B?style=for-the-badge&logo=python&logoColor=black)](https://www.python.org/)
-[![HTML5 Canvas](https://img.shields.io/badge/Canvas_2D-Dual_Layer-00E5FF?style=for-the-badge&logo=html5&logoColor=black)](#-architecture--dsa-engine)
-[![Zero Backend](https://img.shields.io/badge/Static_Bundle-4.38_MB-69F0AE?style=for-the-badge)](#-quick-start)
+[![Vite](https://img.shields.io/badge/Vite-6.x-09090b?style=for-the-badge&logo=vite&logoColor=d1ff00)](https://vitejs.dev/)
+[![React](https://img.shields.io/badge/React-19-09090b?style=for-the-badge&logo=react&logoColor=00e5ff)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-09090b?style=for-the-badge&logo=typescript&logoColor=ededec)](https://www.typescriptlang.org/)
+[![Python](https://img.shields.io/badge/Python-3.10+-09090b?style=for-the-badge&logo=python&logoColor=d1ff00)](https://www.python.org/)
+[![Vitest](https://img.shields.io/badge/Tests-11%2F11_Passing-09090b?style=for-the-badge&logo=vitest&logoColor=d1ff00)](#-quick-start)
+[![Static Bundle](https://img.shields.io/badge/Static_Bundle-4.38_MB-09090b?style=for-the-badge&logoColor=34d399)](#-quick-start)
 
 <br/>
 
-**Interactive browser-based spatial telemetry & match replay HUD for _LILA BLACK_ level designers.**  
-Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` events across `796` matches) into a **zero-hardcode, DSA-accelerated Tactical Command Center**.
+**Interactive spatial telemetry & match-replay workstation for _LILA BLACK_ level designers.**  
+Converts `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows across `796` matches and `3` arenas) into a **zero-hardcode, DSA-accelerated Swiss Pit-Wall Telemetry HUD**.
 
-[Walkthrough](#-live-walkthrough) · [Arena Showcase](#-arena-telemetry-showcase) · [DSA Engine](#-architecture--dsa-engine) · [Insights](INSIGHTS.md) · [Architecture Doc](ARCHITECTURE.md) · [Quick Start](#-quick-start)
+[Walkthrough](#-live-walkthrough) · [Capabilities](#-spatial-hud-capabilities) · [Arena Showcase](#-arena-telemetry-showcase) · [DSA Engine](#-architecture--dsa-engine) · [Insights](INSIGHTS.md) · [Architecture Doc](ARCHITECTURE.md) · [Quick Start](#-quick-start)
 
 </div>
 
@@ -28,7 +28,18 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` even
   <img src="docs/assets/markers-hud.svg" alt="Tactical Marker & Actor Legend" width="100%" />
 </div>
 
-> **Colorblind-Safe & Shape-Distinct:** Every combat, storm, and loot event uses both a **unique geometric glyph** and high-contrast tactical palette over dark-mode minimaps (`AmbroseValley`, `Lockdown`, `GrandRift`).
+> **Colorblind-Safe & Visually Distinct:** Every event category maps to a dedicated geometric glyph and high-contrast hue (`✕` Crimson Kill · `●` Orange Death · `⚡` Violet Storm · `◆` Emerald Loot), cleanly separated from Human (`Cyan`) and Bot (`Amber`) trajectories.
+
+---
+
+## ⚡ Spatial HUD Capabilities
+
+- **2D Orthographic & `2.5D Isometric` Projection (`I`):** Switch seamlessly between top-down analysis and an oblique `-22°` tilted isometric plane with elevated holographic pin stems and lossless exact inverse screen-to-UV picking.
+- **Interactive POI Zone Box Analyzer (`Z` or `Shift + Drag`):** Drag a bounding box over any map landmark to compute live **Kills**, **Deaths**, **Storm**, **Loot**, exact **`Loot : Kill Ratio`**, **Unique Matches**, and jump straight into the hottest match inside that zone (`Inspect Top Zone Match`). Dismiss cleanly in 1 click via **`ZONE × Clear`** or `Esc`.
+- **Non-Overlapping Semantic Hotspot Capsules:** Greedy multi-pass spatial merge guarantees `≥ 48 px` minimum separation between cluster capsules while rendering the dominant glyph (`✕`, `●`, `⚡`, `◆`) + count so map landmarks remain readable at `1×` zoom.
+- **512 px Semantic Gaussian KDE Heatmaps:** Dedicated per-layer color ramps (`Traffic`, `Kills`, `Deaths`, `Storm`, `Loot`), `Both | Human | Bot` traffic split, Phase Window filtering (`Full`, `0–3m`, `3m+`, custom sliders), and `O(W·H)` 3-pass sliding box blur.
+- **1-Click Designer Presets & Clickable Replay:** Jump immediately into `Kill Chokes`, `Storm Traps`, `Safe Loot`, `Rare 2H`, or `Bot Swarm`; hover live player dots for `LIVE / KIA` stats; click any entry in the `Kill & Storm Feed` to seek playback directly to that timestamp.
+- **Swiss Pit-Wall Workstation Chrome:** Edge-to-edge monochrome `#09090b` carbon layout paired with `#d1ff00` Acid Volt surgical focal accents, collapsible `Match Vault` and 3-tab `Telemetry Inspector` (`Layers` · `Zone & Stats` · `Match`), and panel-aware viewport centering across laptop and desktop screens.
 
 ---
 
@@ -37,14 +48,14 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` even
 <div align="center">
   <img src="docs/assets/walkthrough.gif" alt="LILA BLACK Match Replay Walkthrough" width="88%" />
   <br/>
-  <sub><b>Match Mode Tactical Replay:</b> Interpolated 60 fps trajectories, ghost routes, live Roster status (<code>LIVE / KIA / STORM</code>), chronological combat feed, and clickable scrubber ticks.</sub>
+  <sub><b>Match Mode Replay:</b> Interpolated 60 fps trajectories with spawn rings &amp; directional chevrons, ghost trails, live player dot hover tooltips, clickable kill feed, and death-time freezes.</sub>
 </div>
 
 ---
 
 ## 🗺️ Arena Telemetry Showcase
 
-Real preprocessed data rendered across all three production arenas (see full quantitative analysis in **[INSIGHTS.md](INSIGHTS.md)**):
+Real preprocessed data rendered across all three production arenas (full quantitative breakdowns in **[INSIGHTS.md](INSIGHTS.md)**):
 
 <table>
   <tr>
@@ -82,29 +93,29 @@ Zero external map/charting bloat. Every hot path is powered by custom typed-arra
 flowchart LR
     RAW["Raw .nakama-0 Parquet\n1,243 files · 89,104 rows"] --> PY["scripts/preprocess.py\nZero-Hardcode Discovery"]
     PY --> JSON["Self-Describing Static Store\n4.38 MB · index + 796 matches + KDE"]
-    JSON --> BG["bgCanvas (Cached)\nMinimap + 3-Pass O(W·H) Gaussian KDE"]
+    JSON --> BG["bgCanvas (Cached)\nMinimap + 512px 3-Pass O(W·H) KDE"]
     JSON --> RT["PackedHilbertRTree\nFloat32Array · O(log N + k)"]
-    RT --> CL["ClusterIndex\nZoom-Adaptive Grid · O(V)"]
+    RT --> CL["ClusterIndex\nNon-Overlapping Greedy Merge (≥48px)"]
     JSON --> BT["BinaryTimeline\nupperBound O(log P) + RDP"]
-    CL --> FG["fgCanvas (60 fps Interactive)\nMarkers · Paths · Ruler · PiP"]
+    CL --> FG["fgCanvas (2D / 2.5D Isometric)\nCapsules · Chevrons · Zone Box · PiP"]
     BT --> FG
 
-    style RAW fill:#101624,stroke:#64748B,color:#F1F5F9
-    style PY fill:#101624,stroke:#FFA726,color:#F1F5F9
-    style JSON fill:#101624,stroke:#69F0AE,color:#F1F5F9
-    style BG fill:#0d1a2d,stroke:#00E5FF,color:#00E5FF
-    style RT fill:#0d1a2d,stroke:#00E5FF,color:#F1F5F9
-    style CL fill:#0d1a2d,stroke:#E040FB,color:#F1F5F9
-    style BT fill:#0d1a2d,stroke:#00E5FF,color:#F1F5F9
-    style FG fill:#081624,stroke:#00E5FF,color:#00E5FF
+    style RAW fill:#121216,stroke:#3c3c46,color:#ededec
+    style PY fill:#121216,stroke:#FFA726,color:#ededec
+    style JSON fill:#121216,stroke:#34d399,color:#ededec
+    style BG fill:#121216,stroke:#00E5FF,color:#ededec
+    style RT fill:#121216,stroke:#ededec,color:#ededec
+    style CL fill:#121216,stroke:#d1ff00,color:#d1ff00
+    style BT fill:#121216,stroke:#00E5FF,color:#ededec
+    style FG fill:#121216,stroke:#d1ff00,color:#ededec
 ```
 
 | Module | Data Structure / Algorithm | Complexity | Role |
 |---|---|---|---|
-| [`SpatialIndex.ts`](src/dsa/SpatialIndex.ts) | **Static Packed Hilbert R-Tree** (`Float32Array` + `Uint32Array`) + `MinHeap` | Build `O(N log N)` · Range `O(log N + k)` · K-NN `O(log N)` | Viewport culling & zero-GC hover/click detection across 15k+ markers |
-| [`ClusterIndex.ts`](src/dsa/ClusterIndex.ts) | **Zoom-Adaptive Spatial Grid Clustering** | `O(V)` visible items | Packs dense `1×` hotspots into badges; unpacks on click or `≥ 4.5×` zoom |
-| [`GaussianKDE.ts`](src/dsa/GaussianKDE.ts) | **3-Pass Separable Sliding-Window Box Blur** + 256-LUT | `O(W · H)` independent of σ | Constant-time thermal KDE reactive to Phase Windows (`0–3m`, `8m+`) |
-| [`BinaryTimeline.ts`](src/dsa/BinaryTimeline.ts) | `upperBound` / `lowerBound` Binary Search + **Ramer-Douglas-Peucker** | `O(log P)` seek · `O(P)` simplify | Smooth 60 fps interpolation, synced Combat Feed, zoom-adaptive path decimation |
+| [`SpatialIndex.ts`](src/dsa/SpatialIndex.ts) | **Static Packed Hilbert R-Tree** (`Float32Array` + `Uint32Array`) + `MinHeap` | Build `O(N log N)` · Range `O(log N + k)` · K-NN `O(log N)` | Viewport culling & zero-GC hover/click picking across 15k+ markers |
+| [`ClusterIndex.ts`](src/dsa/ClusterIndex.ts) | **Spatial Hash + Iterative Greedy Separation** (`≥ 48 px` radius) | `O(V)` bucket merge | Guarantees non-overlapping semantic capsules; unpacks cleanly in 2D & 2.5D |
+| [`GaussianKDE.ts`](src/dsa/GaussianKDE.ts) | **3-Pass Separable Sliding-Window Box Blur** + per-layer LUTs | `O(W · H)` independent of σ | Constant-time `512 px` semantic KDE reactive to Phase Windows |
+| [`BinaryTimeline.ts`](src/dsa/BinaryTimeline.ts) | `upperBound` / `lowerBound` Binary Search + **Ramer-Douglas-Peucker** | `O(log P)` seek · `O(P)` simplify | 60 fps actor interpolation, clickable Combat Feed, path decimation |
 | [`VirtualList.tsx`](src/dsa/VirtualList.tsx) | Windowed Scroll Virtualizer (`ResizeObserver`) | `O(1)` DOM nodes | Constant ~14 rendered match rows regardless of catalog size |
 
 ---
@@ -112,21 +123,24 @@ flowchart LR
 ## 🎛️ Interactive Control Reference
 
 <details>
-<summary><b>⚡ Keyboard Shortcuts &amp; Tactical HUD Tools</b> (click to expand)</summary>
+<summary><b>⚡ Keyboard Shortcuts &amp; Spatial Tools</b> (click to expand)</summary>
 
 <br/>
 
 | Input | Action | Context |
 |---|---|---|
+| `I` | Toggle **2D Orthographic / `2.5D` Isometric** projection | All Modes |
+| `Z` / `Shift+Drag` | Draw **POI Zone Box** (`Loot : Kill Ratio` + 1-click Top Match jump) | All Modes |
+| `V` | Switch to **Pan & Zoom** cursor | All Modes |
+| `M` | Toggle **World Distance Ruler** (click 2 map points) | All Modes |
+| `G` | Toggle **`A1–H8` Cartographic Sector Grid** | All Modes |
+| `R` | Smooth camera fly-back to `1:1` zoom | All Modes |
+| `Esc` | Dismiss active **Zone Box**, **Ruler**, or modal | All Modes |
 | `Space` | Play / Pause (auto-rewinds to `00:00` if at match end) | Match Mode |
 | `←` / `→` | Seek `-5s` / `+5s` | Match Mode |
 | `[` / `]` | Cycle playback speed (`1×`, `2×`, `5×`, `10×`, `20×`) | Match Mode |
-| `M` | Toggle **Tactical World Distance Ruler** (click 2 map points) | All Modes |
-| `G` | Toggle **`A1–H8` Tactical Sector Grid** | All Modes |
-| `R` | Smooth camera fly-back to `1:1` zoom | All Modes |
-| `Wheel` / `Drag` | Cursor-anchored `1×–8×` zoom &amp; clamped pan + interactive **PiP** (`>1.35×`) | All Modes |
-| `Click Marker` | Open that exact match in **Match Mode** jumped to timestamp `t` | Explore Mode |
-| `Click Cluster` | Smooth animated fly-to &amp; unpack cluster | Explore Mode |
+| `Click Feed / Dot` | Seek timeline to kill event or isolate Human/Bot trail | Match Mode |
+| `Click Marker / Capsule` | Open match at timestamp `t` or unpack hotspot in `2D` & `2.5D` | Explore Mode |
 
 </details>
 
@@ -164,12 +178,14 @@ LILENS/
 │   └── maps/                # Optimized WebP minimaps (<= 2048 px)
 ├── src/
 │   ├── dsa/                 # PackedHilbertRTree, ClusterIndex, GaussianKDE, BinaryTimeline, VirtualList
-│   ├── render/              # 5-layer high-DPI Canvas renderers
-│   ├── lib/                 # Mapping, interpolation, KDE colorizer, URL sync, deduped loader
-│   ├── components/          # Tactical HUD components
-│   └── styles/              # Design tokens & dark glassmorphism theme
-├── tests/core.test.ts       # Vitest DSA & core invariant suite
-├── docs/assets/             # SVG banners, real map previews & walkthrough.gif
+│   ├── render/              # High-DPI 2D & 2.5D Isometric Canvas renderers
+│   ├── lib/                 # Dynamic UV/Iso mapping, interpolation, 512px semantic KDE LUTs, URL sync
+│   ├── components/          # Command Header, Match Vault, 3-Tab Inspector, Preset Dock, Playback Bar
+│   └── styles/              # Swiss Pit-Wall monochrome + Acid Volt tokens
+├── tests/
+│   ├── core.test.ts         # Vitest DSA, 2.5D Iso mapping, non-overlap & invariant suite (8 tests)
+│   └── ui.test.tsx          # React UI DOM integration suite (3 tests)
+├── docs/assets/             # Updated Pit-Wall SVG banners, arena previews & walkthrough.gif
 ├── ARCHITECTURE.md          # 1-page architecture, mapping & tradeoffs
 ├── INSIGHTS.md              # 3 data-backed Level Design insights
 └── vercel.json              # Static deployment config
@@ -187,8 +203,8 @@ LILENS/
 
 ```bash
 npm install
-npm test        # Vitest suite: R-Tree, Gaussian KDE, Clustering, RDP, Mapping, URL state
-npm run dev     # Start local Tactical HUD at http://localhost:5173
+npm test        # Vitest suite (11 tests): DSA, 2.5D Iso mapping, semantic LUTs, React UI
+npm run dev     # Start local Pit-Wall Telemetry HUD at http://localhost:5173
 npm run build   # Strict TypeScript check + production bundle -> dist/
 ```
 
