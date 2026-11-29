@@ -2,10 +2,10 @@ import { rdpSimplifyPath, upperBound } from '../dsa/BinaryTimeline';
 import { getPlayerDeathTime, positionAtTime } from '../lib/interp';
 import { uvToScreen, ViewportFit } from '../lib/mapping';
 import { THEME } from '../lib/theme';
-import { PlayerData, ProjectionMode } from '../types';
+import { PathPoint, PlayerData, ProjectionMode } from '../types';
 
 const timesCache = new WeakMap<PlayerData, Float64Array>();
-const rdpCache = new WeakMap<PlayerData, Map<string, [number, number, number][]>>();
+const rdpCache = new WeakMap<PlayerData, Map<string, PathPoint[]>>();
 
 function getPlayerTimes(player: PlayerData): Float64Array {
   let arr = timesCache.get(player);
@@ -21,7 +21,7 @@ function getSimplifiedSlice(
   player: PlayerData,
   endIdx: number,
   eps: number
-): [number, number, number][] {
+): PathPoint[] {
   if (endIdx <= 2 || eps <= 0) return player.path.slice(0, endIdx);
   const key = `${endIdx}:${eps.toFixed(4)}`;
   let map = rdpCache.get(player);

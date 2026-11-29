@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampPan, fitMapToViewport, screenToUv, uvToScreen, uvToWorld, uvWorldDistance } from '../src/lib/mapping';
-import { getPlayerDeathTime, positionAtTime } from '../src/lib/interp';
+import { getPlayerDeathTime, positionAtTime, positionAtTime3D } from '../src/lib/interp';
+import { sampleTerrainHeight, uvToWorldXZ, worldXZToUv } from '../src/scene/coord3D';
 import {
   buildExploreGridFromEvents,
   buildMatchGrid,
@@ -311,5 +312,44 @@ describe('interp.ts & heat.ts & url.ts', () => {
     expect(parsed.matchId).toBe('abc123.nakama-0');
     expect(parsed.projection).toBe('iso');
     expect(parsed.playback?.t).toBe(125);
+  });
+});
+
+describe('3D Coordinate & Terrain Heightfield Math', () => {
+  it('roundtrips uvToWorldXZ <-> worldXZToUv including non-square aspect', () => {
+    const aspect = 2048 / 2046;
+    for (const [u, v] of [
+      [0.12, 0.85],
+      [0.5, 0.5],
+      [0.91, 0.08],
+    ]) {
+      const [wx, wz] = uvToWorldXZ(u, v, aspect);
+      const [ru, rv] = worldXZToUv(wx, wz, aspect);
+      expect(ru).toBeCloseTo(u, 8);
+      expect(rv).toBeCloseTo(v, 8);
+    }
+  });
+
+  it('interpolates 3D path [t, u, v, yNorm] and terrain heightfield bilinearly', () => {
+    const path: [number, number, number, number][] = [
+      [0, 0.2, 0.2, 0.01],
+      [10, 0.6, 0.8, 0.05],
+    ];
+    const mid = positionAtTime3D(path, 5);
+    expect(mid).not.toBeNull();
+    expect(mid![0]).toBeCloseTo(0.4, 6);
+    expect(mid![1]).toBeCloseTo(0.5, 6);
+    expect(mid![2]).toBeCloseTo(0.03, 6);
+
+    const terrain = {
+      map: 'Test',
+      gridSize: 2,
+      yMin: 0,
+      yMax: 10,
+      scale: 100,
+      heights: [0.0, 0.2, 0.4, 0.6],
+    };
+    const centerH = sampleTerrainHeight(terrain, 0.5, 0.5, 1.0);
+    expect(centerH).toBeCloseTo(30, 5);
   });
 });

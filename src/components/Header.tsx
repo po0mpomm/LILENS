@@ -7,6 +7,7 @@ interface HeaderProps {
   filteredMatches: MatchMeta[];
   onExportPng: () => void;
   onOpenHelp: () => void;
+  onSwitchTo3D?: () => void;
 }
 
 const TOOLS: { id: CanvasTool; label: string; keyHint: string }[] = [
@@ -20,6 +21,7 @@ export function Header({
   filteredMatches,
   onExportPng,
   onOpenHelp,
+  onSwitchTo3D,
 }: HeaderProps) {
   const { state, dispatch } = useAppState();
 
@@ -97,24 +99,24 @@ export function Header({
           </button>
         </div>
 
-        <div className="segmented-pill" role="group" aria-label="Map projection">
+        <div className="segmented-pill" role="group" aria-label="Map view dimension">
           <button
             type="button"
-            className={`seg-btn ${state.projection === '2d' ? 'active-volt' : ''}`}
-            aria-pressed={state.projection === '2d'}
+            className="seg-btn active-volt"
+            aria-pressed={true}
             onClick={() => dispatch({ type: 'SET_PROJECTION', projection: '2d' })}
-            title="Top-down orthographic 2D projection"
+            title="Top-down orthographic 2D view"
           >
             2D
           </button>
           <button
             type="button"
-            className={`seg-btn ${state.projection === 'iso' ? 'active-volt' : ''}`}
-            aria-pressed={state.projection === 'iso'}
-            onClick={() => dispatch({ type: 'SET_PROJECTION', projection: 'iso' })}
-            title="Elevated 2.5D Isometric spatial projection (I)"
+            className="seg-btn"
+            aria-pressed={false}
+            onClick={() => onSwitchTo3D?.()}
+            title="Switch to 3D realistic terrain world"
           >
-            2.5D
+            3D
           </button>
         </div>
 

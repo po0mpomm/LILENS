@@ -189,7 +189,7 @@ const LAYER_STOPS: Record<Exclude<HeatmapLayer, 'off'>, { stops: ColorStop[]; cs
   },
 };
 
-const HEAT_LUTS: Record<Exclude<HeatmapLayer, 'off'>, Uint8ClampedArray> = {
+export const HEAT_LUTS: Record<Exclude<HeatmapLayer, 'off'>, Uint8ClampedArray> = {
   traffic: buildLutFromStops(LAYER_STOPS.traffic.stops),
   kill: buildLutFromStops(LAYER_STOPS.kill.stops),
   death: buildLutFromStops(LAYER_STOPS.death.stops),

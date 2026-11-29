@@ -1,0 +1,307 @@
+/* LILA BLACK 3D — Extraction-Shooter Diegetic Visor HUD */
+
+.visor-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+  font-family: var(--font-ui);
+  color: #e2e8f0;
+  user-select: none;
+}
+
+.visor-interactive {
+  pointer-events: auto;
+}
+
+.visor-glass {
+  background: rgba(10, 13, 18, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* Top Floating Tactical Strip */
+.visor-topbar {
+  position: fixed;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 4px;
+}
+
+.visor-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.visor-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #d1ff00;
+}
+
+.visor-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.visor-pill-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.visor-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 5px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+  white-space: nowrap;
+}
+
+.visor-btn:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.visor-btn.active {
+  background: #d1ff00;
+  color: #09090b;
+}
+
+.visor-btn.active-cyan {
+  background: rgba(45, 212, 191, 0.18);
+  color: #2dd4bf;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+}
+
+.visor-select {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.visor-select option {
+  background: #0b0e12;
+  color: #f8fafc;
+}
+
+/* Live Bearing Compass */
+.visor-compass {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #2dd4bf;
+}
+
+/* Bottom Floating Raid Timeline & Preset Strip */
+.visor-bottom {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: min(760px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+  padding: 8px 14px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Contextual Floating Drawer (Left / Right) */
+.visor-drawer {
+  position: fixed;
+  top: 66px;
+  bottom: 76px;
+  width: 310px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.visor-drawer.left {
+  left: 14px;
+}
+
+.visor-drawer.right {
+  right: 14px;
+}
+
+.visor-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+}
+
+.visor-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Developer Telemetry Corner HUD */
+.visor-devhud {
+  position: fixed;
+  top: 66px;
+  left: 14px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  color: #94a3b8;
+  min-width: 230px;
+}
+
+.visor-devhud strong {
+  color: #d1ff00;
+  font-weight: 600;
+}
+
+/* Bottom-left Cursor 3D Coordinate Readout */
+.visor-coord-chip {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+@media (max-width: 960px) {
+  .visor-topbar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 10px;
+  }
+  .visor-coord-chip {
+    display: none;
+  }
+  .visor-drawer {
+    width: calc(100vw - 28px);
+    top: 104px;
+  }
+}
+
+/* Smooth 2D <-> 3D Stage Cross-Fade */
+.stage-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: #07090c;
+  overflow: hidden;
+}
+
+.stage-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-layer.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.stage-layer.inactive {
+  opacity: 0;
+  transform: scale(0.985);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* FPP Diegetic Center Crosshair */
+.visor-fpp-reticle {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.visor-fpp-reticle::before,
+.visor-fpp-reticle::after {
+  content: '';
+  position: absolute;
+  background: rgba(45, 212, 191, 0.72);
+}
+
+.visor-fpp-reticle::before {
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+.visor-fpp-reticle::after {
+  top: 50%;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  transform: translateY(-50%);
+}

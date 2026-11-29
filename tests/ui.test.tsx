@@ -6,6 +6,10 @@ import { Sidebar } from '../src/components/Sidebar';
 import { RightPanel } from '../src/components/RightPanel';
 import { BottomDock } from '../src/components/BottomDock';
 import { PlaybackBar } from '../src/components/PlaybackBar';
+import { TacticalTopBar } from '../src/hud/TacticalTopBar';
+import { RaidTimelineHUD } from '../src/hud/RaidTimelineHUD';
+import { InspectorDrawer } from '../src/hud/VisorDrawer';
+import { DevTelemetryHUD } from '../src/hud/DevTelemetryHUD';
 import { AggregateEvent, IndexData, MatchData, MatchMeta } from '../src/types';
 
 const MOCK_INDEX: IndexData = {
@@ -71,7 +75,9 @@ describe('Spatial HUD UI Integration', () => {
     expect(html).toContain('LILA BLACK');
     expect(html).toContain('AmbroseValley');
     expect(html).toContain('GrandRift');
-    expect(html).toContain('2.5D');
+    expect(html).toContain('2D');
+    expect(html).toContain('3D');
+    expect(html).not.toContain('2.5D');
     expect(html).toContain('Zone');
     expect(html).toContain('Ruler');
   });
@@ -132,5 +138,104 @@ describe('Spatial HUD UI Integration', () => {
     );
     expect(playbackHtml).toContain('Match timeline playback');
     expect(playbackHtml).toContain('20×');
+  });
+});
+
+describe('3D Diegetic Visor HUD Integration', () => {
+  it('renders TacticalTopBar, RaidTimelineHUD, InspectorDrawer, and DevTelemetryHUD', () => {
+    const topHtml = renderToStaticMarkup(
+      <TacticalTopBar
+        maps={MOCK_INDEX.maps}
+        activeMap="AmbroseValley"
+        dimension="3d"
+        mode="match"
+        cameraMode="pov"
+        activeTool="ruler"
+        bearingDeg={45}
+        matchesOpen={false}
+        layersOpen={false}
+        devHudOpen={true}
+        onSelectMap={() => {}}
+        onSetDimension={() => {}}
+        onSetMode={() => {}}
+        onSetCameraMode={() => {}}
+        onSetTool={() => {}}
+        onTopDownSnap={() => {}}
+        onResetCamera={() => {}}
+        onToggleMatches={() => {}}
+        onToggleLayers={() => {}}
+        onToggleDevHud={() => {}}
+      />
+    );
+    expect(topHtml).toContain('LILA BLACK // 3D');
+    expect(topHtml).toContain('FPP');
+    expect(topHtml).toContain('LASER LOS');
+    expect(topHtml).toContain('045°');
+
+    const timelineHtml = renderToStaticMarkup(
+      <RaidTimelineHUD
+        mode="explore"
+        activePreset="kill_chokes"
+        coverageMode={false}
+        match={null}
+        playback={{ t: 0, playing: false, speed: 5, loop: false }}
+        kpis={{ matches: 566, kills: 1774, deaths: 504, loot: 8988 }}
+        onApplyPreset={() => {}}
+        onToggleCoverage={() => {}}
+        onTogglePlay={() => {}}
+        onSeek={() => {}}
+        onSetSpeed={() => {}}
+        onToggleLoop={() => {}}
+      />
+    );
+    expect(timelineHtml).toContain('KILL CHOKES');
+    expect(timelineHtml).toContain('DEAD ZONES');
+
+    const inspectorHtml = renderToStaticMarkup(
+      <InspectorDrawer
+        open={true}
+        heatmap="kill"
+        coverageMode={false}
+        volumetricPillars={true}
+        stormDome={false}
+        showContours={true}
+        showGrid={false}
+        showKillArcs={true}
+        verticalExag={1.6}
+        zoneRect={null}
+        zoneStats={null}
+        rulerStats={null}
+        match={MOCK_MATCH}
+        onClose={() => {}}
+        onSetHeatmap={() => {}}
+        onToggleCoverage={() => {}}
+        onToggleVolumetric={() => {}}
+        onToggleStormDome={() => {}}
+        onToggleContours={() => {}}
+        onToggleGrid={() => {}}
+        onToggleKillArcs={() => {}}
+        onSetVerticalExag={() => {}}
+        onClearZone={() => {}}
+        onInspectMatch={() => {}}
+        onClearRuler={() => {}}
+        onFlyToEvent={() => {}}
+      />
+    );
+    expect(inspectorHtml).toContain('3D TACTICAL INSPECTOR');
+    expect(inspectorHtml).toContain('IGNORED GROUND');
+
+    const devHtml = renderToStaticMarkup(
+      <DevTelemetryHUD
+        open={true}
+        activeMap="AmbroseValley"
+        mode="match"
+        cameraMode="pov"
+        hoverInfo={null}
+        match={MOCK_MATCH}
+        verticalExag={1.6}
+        eventCount={3}
+      />
+    );
+    expect(devHtml).toContain('DEV TELEMETRY // BVH + R3F');
   });
 });

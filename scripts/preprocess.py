@@ -9,9 +9,10 @@ Auto-discovers:
 
 Exports into <output>/:
   - data/index.json                  (maps metadata + days summary + match summaries)
-  - data/matches/<match_id>.json     (lazy-loaded per-match trajectories & events)
-  - data/aggregate/<map>_<day>.json  (non-position events for Explore mode)
+  - data/matches/<match_id>.json     (lazy-loaded per-match 3D trajectories & events)
+  - data/aggregate/<map>_<day>.json  (non-position 3D events for Explore mode)
   - data/heatmaps/<map>_<day>.json   (128x128 sparse spatial grids)
+  - data/terrain/<map_id>.json       (256x256 reconstructed 3D elevation heightfields)
   - data/report.json                 (dynamic validation & anomaly report)
   - maps/<map>.webp                  (aspect-preserved <= 2048px WebP minimaps)
 """
@@ -42,6 +43,7 @@ POSITION_EVENTS = {"Position", "BotPosition"}
 KILL_EVENTS = {"Kill", "BotKill"}
 DEATH_EVENTS = {"Killed", "BotKilled", "KilledByStorm"}
 GRID_SIZE = 128
+TERRAIN_GRID = 256
 MINIMAP_MAX_PX = 2048
 
 
@@ -188,8 +190,9 @@ def flag_actors_and_duplicates(df: pd.DataFrame) -> tuple[pd.DataFrame, int, int
 
 def project_uv(
     df: pd.DataFrame, map_config: dict[str, dict[str, float]]
-) -> tuple[pd.DataFrame, dict[str, dict[str, list[float]]]]:
+) -> tuple[pd.DataFrame, dict[str, dict[str, list[float]]], dict[str, dict[str, float]]]:
     uv_ranges: dict[str, dict[str, list[float]]] = {}
+    y_bounds: dict[str, dict[str, float]] = {}
     unknown_maps = set(df["map_id"].unique()) - set(map_config.keys())
     if unknown_maps:
         raise ValueError(f"Maps in data missing from config: {unknown_maps}")
@@ -200,15 +203,21 @@ def project_uv(
             continue
         u = ((df.loc[mask, "x"].astype("float64") - cfg["origin_x"]) / cfg["scale"]).round(4)
         v = ((df.loc[mask, "z"].astype("float64") - cfg["origin_z"]) / cfg["scale"]).round(4)
+        y_vals = df.loc[mask, "y"].astype("float64")
+        y_min = float(y_vals.min())
+        y_max = float(y_vals.max())
+        y_norm = ((y_vals - y_min) / cfg["scale"]).round(5)
         assert u.between(0.0, 1.0).all(), f"{map_name} u out of [0,1]"
         assert v.between(0.0, 1.0).all(), f"{map_name} v out of [0,1]"
         df.loc[mask, "u"] = u
         df.loc[mask, "v"] = v
+        df.loc[mask, "y_norm"] = y_norm
         uv_ranges[map_name] = {
             "u": [float(u.min()), float(u.max())],
             "v": [float(v.min()), float(v.max())],
         }
-    return df, uv_ranges
+        y_bounds[map_name] = {"yMin": round(y_min, 3), "yMax": round(y_max, 3)}
+    return df, uv_ranges, y_bounds
 
 
 def build_matches_and_days(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], list[dict]]:
@@ -277,6 +286,7 @@ def build_matches_and_days(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict], 
 def resize_minimaps(
     minimap_paths: dict[str, Path],
     map_config: dict[str, dict[str, float]],
+    y_bounds: dict[str, dict[str, float]],
     out_dir: Path,
 ) -> dict[str, dict]:
     maps_out = out_dir / "maps"
@@ -293,6 +303,7 @@ def resize_minimaps(
             out_path = maps_out / f"{map_name}.webp"
             resized.save(out_path, "WEBP", quality=90, method=6)
         cfg = map_config[map_name]
+        yb = y_bounds.get(map_name, {"yMin": 0.0, "yMax": 0.0})
         map_info[map_name] = {
             "image": f"maps/{map_name}.webp",
             "w": int(new_w),
@@ -300,8 +311,69 @@ def resize_minimaps(
             "scale": float(cfg["scale"]),
             "originX": float(cfg["origin_x"]),
             "originZ": float(cfg["origin_z"]),
+            "yMin": float(yb["yMin"]),
+            "yMax": float(yb["yMax"]),
         }
     return map_info
+
+
+def export_terrain_heightfields(
+    df: pd.DataFrame,
+    map_info: dict[str, dict],
+    out_dir: Path,
+) -> None:
+    """Reconstruct 256x256 telemetry-grounded heightfields per map via anchored harmonic diffusion."""
+    terrain_dir = out_dir / "data" / "terrain"
+    terrain_dir.mkdir(parents=True, exist_ok=True)
+    g = TERRAIN_GRID
+
+    for map_id, info in map_info.items():
+        m_df = df[df["map_id"] == map_id]
+        sum_grid = np.zeros((g, g), dtype=np.float64)
+        cnt_grid = np.zeros((g, g), dtype=np.int32)
+
+        cols = np.clip((m_df["u"].to_numpy() * g).astype(np.int32), 0, g - 1)
+        rows = np.clip(((1.0 - m_df["v"].to_numpy()) * g).astype(np.int32), 0, g - 1)
+        yn = m_df["y_norm"].to_numpy(dtype=np.float64)
+
+        np.add.at(sum_grid, (rows, cols), yn)
+        np.add.at(cnt_grid, (rows, cols), 1)
+
+        observed = cnt_grid > 0
+        mean_val = float(yn.mean()) if len(yn) else 0.0
+        height = np.full((g, g), mean_val, dtype=np.float64)
+        height[observed] = sum_grid[observed] / cnt_grid[observed]
+
+        # Multi-pass 8-neighbor diffusion keeping observed telemetry cells anchored
+        for _ in range(180):
+            padded = np.pad(height, 1, mode="edge")
+            neighbors = (
+                padded[:-2, 1:-1] + padded[2:, 1:-1] + padded[1:-1, :-2] + padded[1:-1, 2:]
+                + 0.7071 * (padded[:-2, :-2] + padded[:-2, 2:] + padded[2:, :-2] + padded[2:, 2:])
+            ) / (4.0 + 4.0 * 0.7071)
+            height[~observed] = neighbors[~observed]
+
+        # Gentle 2-pass 3x3 smoothing to remove discrete grid stair-stepping
+        for _ in range(2):
+            p = np.pad(height, 1, mode="edge")
+            height = (
+                4.0 * p[1:-1, 1:-1]
+                + 2.0 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+                + (p[:-2, :-2] + p[:-2, 2:] + p[2:, :-2] + p[2:, 2:])
+            ) / 16.0
+
+        flat = [round(float(val), 5) for val in height.ravel()]
+        payload = {
+            "map": map_id,
+            "gridSize": g,
+            "yMin": info["yMin"],
+            "yMax": info["yMax"],
+            "scale": info["scale"],
+            "heights": flat,
+        }
+        (terrain_dir / f"{map_id}.json").write_text(
+            json.dumps(payload, separators=(",", ":")), encoding="utf-8"
+        )
 
 
 def export_static_assets(
@@ -345,19 +417,20 @@ def export_static_assets(
 
             pos_rows = p_df[p_df["event_str"].isin(POSITION_EVENTS)]
             path_list = [
-                [int(t), float(u), float(v)]
-                for t, u, v in zip(pos_rows["t"], pos_rows["u"], pos_rows["v"])
+                [int(t), float(u), float(v), float(yn)]
+                for t, u, v, yn in zip(pos_rows["t"], pos_rows["u"], pos_rows["v"], pos_rows["y_norm"])
             ]
 
             ev_rows = p_df[~p_df["event_str"].isin(POSITION_EVENTS)]
             ev_list = [
-                [int(t), float(u), float(v), EVENT_CODE_RULES[ev_s], 1 if dup else 0]
-                for t, u, v, ev_s, dup in zip(
+                [int(t), float(u), float(v), EVENT_CODE_RULES[ev_s], 1 if dup else 0, float(yn)]
+                for t, u, v, ev_s, dup, yn in zip(
                     ev_rows["t"],
                     ev_rows["u"],
                     ev_rows["v"],
                     ev_rows["event_str"],
                     ev_rows["is_dup"],
+                    ev_rows["y_norm"],
                 )
                 if ev_s in EVENT_CODE_RULES
             ]
@@ -391,8 +464,9 @@ def export_static_assets(
                 EVENT_CODE_RULES[ev_s],
                 1 if bot else 0,
                 1 if dup else 0,
+                float(yn),
             ]
-            for mid, t, u, v, ev_s, bot, dup in zip(
+            for mid, t, u, v, ev_s, bot, dup, yn in zip(
                 ev_grp["match_id"],
                 ev_grp["t"],
                 ev_grp["u"],
@@ -400,6 +474,7 @@ def export_static_assets(
                 ev_grp["event_str"],
                 ev_grp["is_bot"],
                 ev_grp["is_dup"],
+                ev_grp["y_norm"],
             )
             if ev_s in EVENT_CODE_RULES
         ]
@@ -561,12 +636,13 @@ def main() -> None:
     raw_df = read_all_tables(files)
     raw_df = decode_events_and_time(raw_df)
     df, flagged_dups, collapsed_pos = flag_actors_and_duplicates(raw_df)
-    df, uv_ranges = project_uv(df, map_config)
+    df, uv_ranges, y_bounds = project_uv(df, map_config)
     df, matches_meta, days_meta = build_matches_and_days(df)
 
     active_maps = sorted(df["map_id"].unique().tolist())
     minimap_paths = discover_minimaps(raw_dir, active_maps)
-    map_info = resize_minimaps(minimap_paths, map_config, out_dir)
+    map_info = resize_minimaps(minimap_paths, map_config, y_bounds, out_dir)
+    export_terrain_heightfields(df, map_info, out_dir)
     size_stats = export_static_assets(df, matches_meta, days_meta, map_info, out_dir)
     write_report(
         raw_df,

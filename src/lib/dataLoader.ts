@@ -4,6 +4,7 @@ import {
   IndexData,
   MapId,
   MatchData,
+  TerrainData,
 } from '../types';
 
 export interface ValidationReport {
@@ -26,6 +27,7 @@ export interface ValidationReport {
 const matchCache = new Map<string, MatchData>();
 const aggCache = new Map<string, AggregateData>();
 const heatCache = new Map<string, HeatmapData>();
+const terrainCache = new Map<string, TerrainData>();
 const inflight = new Map<string, Promise<unknown>>();
 let indexCache: IndexData | null = null;
 let reportCache: ValidationReport | null = null;
@@ -93,6 +95,18 @@ export async function loadHeatmap(map: MapId, day: string): Promise<HeatmapData 
     if (!res.ok) return null;
     const data = (await res.json()) as HeatmapData;
     heatCache.set(key, data);
+    return data;
+  });
+}
+
+export async function loadTerrain(map: MapId): Promise<TerrainData | null> {
+  const cached = terrainCache.get(map);
+  if (cached) return cached;
+  return dedupedFetch(`terrain:${map}`, async () => {
+    const res = await fetch(`/data/terrain/${encodeURIComponent(map)}.json`);
+    if (!res.ok) return null;
+    const data = (await res.json()) as TerrainData;
+    terrainCache.set(map, data);
     return data;
   });
 }

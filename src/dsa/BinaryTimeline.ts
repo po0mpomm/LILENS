@@ -1,3 +1,5 @@
+import { PathPoint } from '../types';
+
 /**
  * Binary search & Ramer-Douglas-Peucker polyline simplification utilities
  * for O(log N) temporal indexing and zoom-adaptive path decimation.
@@ -57,9 +59,9 @@ function perpDistSq(
  * Preserves start/end points and sharp turns within epsilonUv tolerance.
  */
 export function rdpSimplifyPath(
-  path: [number, number, number][],
+  path: PathPoint[],
   epsilonUv: number
-): [number, number, number][] {
+): PathPoint[] {
   const n = path.length;
   if (n <= 2 || epsilonUv <= 0) return path;
 
@@ -92,7 +94,7 @@ export function rdpSimplifyPath(
     }
   }
 
-  const out: [number, number, number][] = [];
+  const out: PathPoint[] = [];
   for (let i = 0; i < n; i++) {
     if (keep[i]) out.push(path[i]);
   }

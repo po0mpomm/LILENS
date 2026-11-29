@@ -88,7 +88,9 @@
       "h": 2048,
       "scale": 900.0,
       "originX": -370.0,
-      "originZ": -473.0
+      "originZ": -473.0,
+      "yMin": 100.0,
+      "yMax": 162.666
     },
     "GrandRift": {
       "image": "maps/GrandRift.webp",
@@ -96,7 +98,9 @@
       "h": 2046,
       "scale": 581.0,
       "originX": -290.0,
-      "originZ": -290.0
+      "originZ": -290.0,
+      "yMin": 8.139,
+      "yMax": 46.856
     },
     "Lockdown": {
       "image": "maps/Lockdown.webp",
@@ -104,7 +108,9 @@
       "h": 2048,
       "scale": 1000.0,
       "originX": -500.0,
-      "originZ": -500.0
+      "originZ": -500.0,
+      "yMin": 32.584,
+      "yMax": 70.554
     }
   },
   "match_duration_s": {
@@ -176,7 +182,7 @@
     }
   ],
   "size_stats": {
-    "index_kb": 129.99,
-    "max_match_kb": 24.24
+    "index_kb": 130.07,
+    "max_match_kb": 33.62
   }
 }

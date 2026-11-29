@@ -29,6 +29,14 @@ def validate(public_dir: Path = Path("public")) -> None:
             assert im.size == (info["w"], info["h"]), f"{map_id} dimension mismatch"
         assert max(info["w"], info["h"]) <= 2048
         assert info["scale"] > 0
+        assert info["yMax"] >= info["yMin"]
+
+        t_path = data_dir / "terrain" / f"{map_id}.json"
+        assert t_path.exists(), f"Missing terrain heightfield {t_path}"
+        t_data = json.loads(t_path.read_text(encoding="utf-8"))
+        assert t_data["gridSize"] == 256
+        assert len(t_data["heights"]) == 256 * 256
+        assert all(isinstance(v, (int, float)) and v >= 0.0 for v in t_data["heights"])
 
     # Verify per-match JSON integrity against index.json
     for m in index["matches"]:
@@ -43,12 +51,15 @@ def validate(public_dir: Path = Path("public")) -> None:
         kills = deaths = storm = loot = 0
         for p in m_data["players"]:
             for pt in p["path"]:
+                assert len(pt) == 4
                 assert 0 <= pt[0] <= m_data["dur"]
                 assert 0.0 <= pt[1] <= 1.0 and 0.0 <= pt[2] <= 1.0
+                assert pt[3] >= 0.0
             for ev in p["ev"]:
-                t, u, v, code, dup = ev
+                t, u, v, code, dup, yn = ev
                 assert 0 <= t <= m_data["dur"]
                 assert 0.0 <= u <= 1.0 and 0.0 <= v <= 1.0
+                assert yn >= 0.0
                 if dup == 0:
                     if code in ("K", "BK"):
                         kills += 1

@@ -10,8 +10,19 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@types/three": "^0.187.0",
+    "camera-controls": "^3.1.2",
+    "meshline": "^3.3.1",
+    "postprocessing": "^6.39.6",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.187.0",
+    "three-custom-shader-material": "^6.4.0",
+    "three-mesh-bvh": "^0.10.0",
+    "troika-three-text": "^0.54.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

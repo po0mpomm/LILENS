@@ -6,6 +6,8 @@ export type Mode = 'explore' | 'match';
 
 export type ProjectionMode = '2d' | 'iso';
 
+export type CameraMode3D = 'orbit' | 'pov' | 'flythrough';
+
 export type CanvasTool = 'pan' | 'zone' | 'ruler';
 
 export type RightTab = 'layers' | 'metrics' | 'match';
@@ -32,6 +34,17 @@ export interface MapInfo {
   scale: number;
   originX: number;
   originZ: number;
+  yMin?: number;
+  yMax?: number;
+}
+
+export interface TerrainData {
+  map: MapId;
+  gridSize: number;
+  yMin: number;
+  yMax: number;
+  scale: number;
+  heights: number[];
 }
 
 export interface DayInfo {
@@ -62,11 +75,14 @@ export interface IndexData {
   matches: MatchMeta[];
 }
 
+export type PathPoint = [number, number, number, number?];
+export type EventTuple = [number, number, number, EventCode, 0 | 1, number?];
+
 export interface PlayerData {
   uid: string;
   bot: boolean;
-  path: [number, number, number][];
-  ev: [number, number, number, EventCode, 0 | 1][];
+  path: PathPoint[];
+  ev: EventTuple[];
 }
 
 export interface MatchData {
@@ -91,7 +107,7 @@ export interface AggregateData {
   map: MapId;
   day: string;
   matches: string[];
-  ev: [number, number, number, number, EventCode, 0 | 1, 0 | 1][];
+  ev: ([number, number, number, number, EventCode, 0 | 1, 0 | 1] | [number, number, number, number, EventCode, 0 | 1, 0 | 1, number])[];
 }
 
 export interface HeatmapData {
