@@ -1002,6 +1002,26 @@ export function CanvasView({
       )}
 
       <div className={`canvas-hud-top-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
+        {cursorUv && worldCoord && cursorSector && (
+          <div className="legend-pill glass-island mono">
+            <span style={{ color: 'var(--accent-volt)', fontWeight: 700 }}>{cursorSector}</span>
+            <span>
+              ({worldCoord.x.toFixed(0)}, {worldCoord.z.toFixed(0)})
+            </span>
+          </div>
+        )}
+
+        {state.heatmap !== 'off' && (
+          <div className="legend-pill glass-island">
+            <span>Low</span>
+            <div
+              className="heat-gradient-bar"
+              style={{ background: getHeatmapGradientCss(state.heatmap) }}
+            />
+            <span>High</span>
+          </div>
+        )}
+
         {state.zoneRect && (
           <button
             type="button"
@@ -1041,26 +1061,6 @@ export function CanvasView({
             <span>RULER</span>
             <span>× Clear</span>
           </button>
-        )}
-
-        {state.heatmap !== 'off' && (
-          <div className="legend-pill glass-island">
-            <span>Low</span>
-            <div
-              className="heat-gradient-bar"
-              style={{ background: getHeatmapGradientCss(state.heatmap) }}
-            />
-            <span>High</span>
-          </div>
-        )}
-
-        {cursorUv && worldCoord && cursorSector && (
-          <div className="legend-pill glass-island mono">
-            <span style={{ color: 'var(--accent-volt)', fontWeight: 700 }}>{cursorSector}</span>
-            <span>
-              ({worldCoord.x.toFixed(0)}, {worldCoord.z.toFixed(0)})
-            </span>
-          </div>
         )}
       </div>
 
