@@ -17,6 +17,13 @@ import {
 
 export const PLAYBACK_SPEEDS = [1, 2, 5, 10, 20];
 
+export function sanitizeToolForDimension(tool: CanvasTool, dim: '2d' | '3d'): CanvasTool {
+  if (dim === '2d' && (tool === 'sightline' || tool === 'storm')) {
+    return 'pan';
+  }
+  return tool;
+}
+
 export type Action =
   | { type: 'INIT_FROM_INDEX'; index: IndexData }
   | { type: 'SET_MODE'; mode: Mode }

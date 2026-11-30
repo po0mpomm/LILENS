@@ -1,71 +1,94 @@
-# Architecture — LILA BLACK Player Journey Visualizer
+# Architecture — LILA BLACK 3D + 2D Telemetry Platform
 
 ## 1. System Overview & Stack Choice
 
-Built as a **zero-hardcode, zero-backend static web application** backed by an invariant-driven Python preprocessing pipeline:
-- **Preprocessing (`scripts/preprocess.py`):** Python (`pandas`, `pyarrow`, `Pillow`, `numpy`) dynamically discovers day folders (`^[A-Za-z]+_\d+$`), parses map coordinate configs directly from `README.md`, auto-discovers minimap images, resolves telemetry anomalies, projects coordinates to `[0, 1]` UV space, and emits self-describing static JSON + WebP assets (`4.38 MB` total in `public/`).
-- **Frontend (`src/`):** React 19 + TypeScript + Full-Bleed Dual-Layer HTML5 Canvas 2D (`2D Ortho` & `2.5D Isometric`) inside a floating frosted-glass Spatial HUD, powered by custom zero-allocation DSA primitives (`PackedHilbertRTree`, `ClusterIndex`, `GaussianKDE`, `BinaryTimeline`, `VirtualList`).
+Built as a **zero-hardcode, zero-backend static web application** backed by an invariant-driven Python preprocessing pipeline and an optional client-side Parquet parser:
 
-## 2. Data Flow & DSA Pipeline (Parquet → Screen)
+* **Preprocessing ([`scripts/preprocess.py`](scripts/preprocess.py)):** Python (`pandas`, `pyarrow`, `Pillow`, `numpy`) dynamically discovers day folders (`^[A-Za-z]+_\d+$`), parses map coordinate configs directly from the dataset `README.md`, auto-discovers minimap images, resolves telemetry anomalies, projects `(x, z)` → `[0, 1]` UV and normalized elevation `yNorm`, reconstructs `256×256` terrain heightfields, and emits self-describing static JSON + WebP assets (**`6.64 MB`** total in `public/`).
+* **Unified Frontend (`src/`):** React 19 + Strict TypeScript unifying a **3D PBR Terrain World** (Three.js + `@react-three/fiber` 9 + `three-custom-shader-material` + `three-mesh-bvh` + `@react-three/postprocessing`) and a **2D Orthographic Canvas Engine** (`CanvasView.tsx` + custom typed-array DSAs) beneath a single persistent **Diegetic Visor HUD** (`src/hud/`), plus browser-side raw `.nakama-0` Parquet ingestion via `hyparquet`.
+
+---
+
+## 2. Data Flow & Rendering Pipeline (Parquet → 3D & 2D Screen)
 
 ```text
-Raw .nakama-0 Parquet + Minimaps + README.md (auto-discovered)
+Raw .nakama-0 Parquet + Minimaps + README.md (1,243 files · 89,104 rows · auto-discovered)
    │
-   ▼  scripts/preprocess.py (zero hardcoded counts/maps/dates)
+   ▼  scripts/preprocess.py (zero hardcoded maps, dates, or counts)
    ├─ Decode UTF-8 `event` bytes → event vocabulary
    ├─ Infer `ts` unit (epoch seconds vs ms) → normalize `t = ts - min(ts)` per match
-   ├─ Derive ISO date per folder from UTC median timestamp + dynamic partial-day flagging
-   ├─ Flag bots (`^\d+$` on `user_id`), flag exact duplicates (D-DUP)
-   ├─ Project (x, z) → UV [0, 1] (y ignored), resize minimaps to WebP (aspect preserved)
+   ├─ Derive ISO date per folder from UTC median timestamp + statistical partial-day detection
+   ├─ Flag bots (`^\d+$` on `user_id`), collapse 210 redundant Position dups, flag 1,505 D-DUP rows
+   ├─ Project (x, z) → UV [0, 1] and `yNorm = (y - yMin) / scale`
+   ├─ Reconstruct 256×256 terrain heightfields via anchored 8-neighbor harmonic diffusion
    ▼
-Static Self-Describing Assets in public/ (4.38 MB)
-   ├─ data/index.json                  (maps + scale/origin, dynamic days, 796 match summaries)
-   ├─ data/matches/<match_id>.json     (lazy-loaded per-match trajectories & events)
-   ├─ data/aggregate/<map>_<day>.json  (non-position events for Explore mode)
+Static Self-Describing Store in public/ (6.64 MB) + Browser Dropzone (`hyparquet`)
+   ├─ data/index.json                  (maps + scale/origin/yBounds, days, 796 match summaries)
+   ├─ data/terrain/<map_id>.json       (256×256 elevation grids for PBR displacement & BVH)
+   ├─ data/matches/<match_id>.json     (lazy-loaded per-match [t, u, v, yNorm] paths & events)
+   ├─ data/aggregate/<map>_<day>.json  (non-position 3D events for Explore & Zone queries)
    └─ data/heatmaps/<map>_<day>.json   (sparse 128×128 + 30s-bucketed spatial grids)
    │
-   ▼  Browser Rendering Engine (Dual-Canvas + DSA, 2D & 2.5D Isometric)
-   ├─ bgCanvas (cached): Minimap + O(W·H) 3-Pass Separable Gaussian KDE Heatmap
-   └─ fgCanvas (interactive):
-        ├─ Explore: PackedHilbertRTree range() culling O(log N + k) → Non-Overlapping Greedy Clustering
-        ├─ Match: Ramer-Douglas-Peucker path simplification + O(log N) Binary Search playback
-        └─ Tools: MinHeap K-NN hover O(log N), POI Zone Box Analyzer, Distance Ruler, PiP Overview
+   ▼  Unified Diegetic Visor HUD (2D ↔ 3D Cross-Fade, Shared State & URL Sync)
+   ├─ 3D WorldCanvas (`src/scene/`)
+   │    ├─ TerrainMesh + CustomShaderMaterial: 256×256 displacement, micro-relief, PBR water,
+   │    │  crevice AO, A1–H8 grid, contours, Dead-Zone coverage & Split-Lens wipe (`uSplitU`)
+   │    ├─ three-mesh-bvh: 120-ray 360° Sightline Isovist (`<2ms`), ballistic LOS & Laser profile
+   │    ├─ VolumetricHeatmap: Faceted hexagonal InstancedMesh spires + hover/click inspection
+   │    └─ CameraRig (`camera-controls`): Orbit, smoothed FPP Replay, Director Flythrough + SwarmFlow3D
+   └─ 2D CanvasView (`src/components/CanvasView.tsx` + `src/dsa/`)
+        ├─ bgCanvas (cached): WebP Minimap + O(W·H) 3-Pass Separable Gaussian KDE
+        └─ fgCanvas (interactive): PackedHilbertRTree range/K-NN, ≥48px ClusterIndex, RDP & PiP
 ```
 
-## 3. Core Data Structures & Algorithms
+---
 
-| Component | Algorithm / Data Structure | Complexity | Why Chosen |
+## 3. Core Algorithms & Data Structures
+
+| Module | Data Structure / Algorithm | Complexity | Purpose |
 |---|---|---|---|
-| **Spatial Index** (`PackedHilbertRTree`) | Flatbush-style Static Packed Hilbert R-Tree in contiguous `Float32Array` + `Uint32Array`, `MinHeap` branch-and-bound | Build $O(N \log N)$, Range $O(\log N + k)$, K-NN $O(\log N)$ | Zero per-frame index rebuilds and zero GC churn across 15,000+ events |
-| **Explore Clustering** (`ClusterIndex`) | Spatial hash + greedy multi-pass radius merge (`>= 48px` spacing) over R-Tree culled items | $O(V)$ culling + centroid merge | Eliminates overlapping cluster circles so map POIs stay legible at `1×` zoom; unpacks cleanly on click |
-| **Heatmap KDE** (`GaussianKDE`) | 3-pass separable sliding-window box blur (Kutskir Gaussian approximation) + 256-LUT | $O(W \cdot H)$ independent of $\sigma$ | Constant-time smooth density estimation (~1–2 ms) with zero gradient objects |
-| **Playback & Paths** (`BinaryTimeline`) | `upperBound` / `lowerBound` binary search + iterative Ramer-Douglas-Peucker | $O(\log P)$ lookup, $O(P)$ decimation | Instant timeline scrubbing, $O(\log E)$ combat feed sync, fewer draw calls |
-| **Match List** (`VirtualList`) | Windowed scroll virtualization via `ResizeObserver` | $O(1)$ DOM nodes | Constant ~14 DOM rows regardless of match catalog growth |
+| **3D Terrain Shader & BVH** ([`TerrainMesh.tsx`](src/scene/TerrainMesh.tsx), [`terrainShader.ts`](src/scene/terrainShader.ts)) | `CustomShaderMaterial` (`MeshStandardMaterial`) + `three-mesh-bvh` `MeshBVH` | Build `O(V log V)` · Raycast `O(log V)` | Enables 120-ray 360° Sightline Isovists, terrain elevation cross-sections, PBR water & Split Lens in `<2ms` |
+| **Volumetric Hex Columns** ([`VolumetricHeatmap.tsx`](src/scene/VolumetricHeatmap.tsx)) | Base-pivot faceted `InstancedMesh` prisms + height-gradient `CustomShaderMaterial` | `1` draw call for up to `1,400` bars | Crisp architectural pillars (`deck.gl`/`three-globe` pattern) with grounded bases, HDR caps & raycast picking |
+| **Spatial Index** ([`SpatialIndex.ts`](src/dsa/SpatialIndex.ts)) | Flatbush-style Static Packed Hilbert R-Tree (`Float32Array` + `Uint32Array`) + `MinHeap` | Build `O(N log N)` · Range `O(log N + k)` · K-NN `O(log N)` | Zero-GC viewport culling & hover picking across 15,000+ events in 2D |
+| **Explore Clustering** ([`ClusterIndex.ts`](src/dsa/ClusterIndex.ts)) | Spatial hash + greedy iterative radius merge (`≥ 48 px` separation) | `O(V)` bucket merge | Prevents overlapping POI capsules at `1×` zoom; unpacks smoothly on click |
+| **Heatmap KDE** ([`GaussianKDE.ts`](src/dsa/GaussianKDE.ts)) | 3-pass separable sliding-window box blur (Kutskir Gaussian) + `256-LUT` | `O(W · H)` independent of $\sigma$ | Constant-time GPU `DataTexture` (3D) and `bgCanvas` (2D) density maps reactive to Phase Windows |
+| **Playback & Paths** ([`BinaryTimeline.ts`](src/dsa/BinaryTimeline.ts)) | `upperBound` / `lowerBound` binary search + iterative Ramer-Douglas-Peucker | `O(log P)` seek · `O(P)` decimate | 60 fps 3D/2D interpolation, 40-match `SwarmFlow3D`, FPP eye-height tracking |
+| **Match Vault** ([`VirtualList.tsx`](src/dsa/VirtualList.tsx)) | Windowed scroll virtualizer via `ResizeObserver` | `O(1)` DOM nodes | Constant ~14 DOM rows regardless of 796-match catalog growth |
 
-## 4. Coordinate Mapping & Non-Square Handling
+---
 
-World `(x, z)` coordinates project into `[0, 1]` UV space (`u = (x - origin_x) / scale`, `v = (z - origin_z) / scale`) during preprocessing (`y` elevation is unused). `index.json` publishes `{ w, h, scale, originX, originZ }` for every discovered map (`GrandRift` is `2048 × 2046`, preserving its non-square `2160 × 2158` ratio). At render time:
+## 4. Coordinate & Elevation Mapping (World ↔ UV ↔ 3D / 2D)
+
+Every world-space `(x, y, z)` sample maps cleanly without hardcoded constants via `index.json` (`{ w, h, scale, originX, originZ, yMin, yMax }`):
 
 ```text
-screen_x = baseX + panX + u * drawnW * zoom
-screen_y = baseY + panY + (1 - v) * drawnH * zoom   // Y-flip: canvas top = v=1
+u     = (x - originX) / scale            // [0, 1] West -> East
+v     = (z - originZ) / scale            // [0, 1] South -> North
+yNorm = (y - yMin) / scale               // proportional world elevation above arena minimum
 ```
 
-Canonical check (`AmbroseValley`, `x = -301.45, z = -355.55` on `1024×1024`): `u = 0.0762`, `v = 0.1305` → `(78, 890)` px. All `89,104` telemetry rows fall within `[0, 1]`.
+* **Observed Elevation Relief:** `AmbroseValley` (`100.00–152.21u`), `GrandRift` (`8.57–41.74u`), `Lockdown` (`33.03–63.74u`).
+* **3D World Projection ([`coord3D.ts`](src/scene/coord3D.ts)):** `[u, v]` maps onto `[-halfW, +halfW] × [+halfH, -halfH]` (preserving `GrandRift`'s non-square `2048 × 2046` aspect ratio); terrain vertices displace by `height * 100 * verticalExag`.
+* **2D Screen Projection ([`mapping.ts`](src/lib/mapping.ts)):** `screen_x = baseX + panX + u * drawnW * zoom`, `screen_y = baseY + panY + (1 - v) * drawnH * zoom` (exact canonical check on `AmbroseValley` `(-301.45, -355.55)` at `1024×1024` → `(78, 890)` px). All `89,104` rows pass `[0, 1]` UV assertions in [`scripts/validate.py`](scripts/validate.py).
+
+---
 
 ## 5. Assumptions & Data Anomalies Handled
 
-1. **Timestamp Units (Epoch Seconds vs. README):** Raw `ts` integers (`1,770,681,535`–`1,771,081,300`) decode to `1970-01-21` as ms but match `2026-02-10`–`2026-02-14` when read as **epoch seconds** (`13s–890s` matches, `median 382s`).
-2. **Bot Identification (`user_id` vs. Event Name):** Classified via `^\d+$` (`245` humans, `94` bots); `3` numeric IDs (`1379`, `1402`, `1429`) emit `636` `Position` rows across `17` matches and remain bots.
-3. **Duplicate Policy (D-DUP):** `1,505` exact duplicates flagged; `210` `Position`/`BotPosition` copies collapsed losslessly, discrete copies (`Loot`, kills, deaths) kept with `dup=1` and hidden by default.
-4. **File Discrepancy (`1,243` vs. `1,242`) & Multi-Day Match:** `cfa03e9f..._ac049b28...nakama-0` appears identically (`88` rows) in `February_10` and `February_11`; match is assigned to majority day `2026-02-11` (`271` vs `88` rows).
-5. **PvP Scarcity:** Only `3` `Kill` / `3` `Killed` pairs exist (same `user_id` holds both); `99.8%` of combat is PvE (`2,415 BotKill`, `700 BotKilled`).
+1. **Timestamp Units (Epoch Seconds vs. Type Metadata):** Parquet `ts` is typed `timestamp[ms]`, yet stored `int64` values (`1,770,681,535`–`1,771,081,300`) are **epoch seconds** (`2026-02-09`–`2026-02-14`). `preprocess.py` and `parquetDrop.ts` both auto-detect via `median < 1e11` (`13s–890s` matches, `median 382s`).
+2. **Bot Identification:** Classified strictly by `user_id` regex `^\d+$` (`245` humans, `94` bots); `3` numeric IDs (`1379`, `1402`, `1429`) emitting `636` `Position` rows remain bots.
+3. **Duplicate Policy (D-DUP):** `1,505` exact duplicates flagged; `210` redundant position copies collapsed losslessly; discrete events kept with `dup=1` and hidden by default.
+4. **Cross-Folder Duplicate Match (`1,243` files vs `1,242` pairs):** `cfa03e9f...nakama-0` appears identically (`88` rows) in `February_10` and `February_11`; assigned deterministically to majority day `2026-02-11` (`271` vs `88` rows).
+5. **PvP Scarcity:** Only `3` `Kill` / `3` `Killed` pairs exist (all same-actor anomalies); `99.8%` of combat is PvE (`2,415 BotKill`, `700 BotKilled`), making human/bot separation critical for valid sightline analysis.
 
-## 6. Major Tradeoffs
+---
+
+## 6. Major Architectural Tradeoffs
 
 | Decision | Chosen Approach | Alternative | Rationale |
 |---|---|---|---|
-| Data Serving | Self-describing static JSONs + lazy per-match fetch | FastAPI + DB / monolithic JSON | Zero backend failure points, `4.38 MB` total, Explore loads zero match files |
-| Rendering | Dual-Canvas 2D + `PackedHilbertRTree` + `GaussianKDE` | Leaflet / SVG / D3 | Handles tens of thousands of points & 60 fps playback without DOM/CRS overhead |
-| Coordinates | Normalized `[0, 1]` UV + `scale/origin` metadata in `index.json` | Hardcoded JS map configs / pixels | Zero front-end hardcoding; works with any map or resized WebP |
-| Exploration | Zoom-adaptive clustering + phase window filter + distance ruler | Raw unculled scatter plot | Keeps `1×` overview readable while letting designers unpack or measure any POI |
+| **Data Serving + Live Drop** | Static CDN store (`6.64 MB`) + browser `hyparquet` `.nakama-0` dropzone | FastAPI + Postgres backend | Zero server failure points or cold starts for the 796-match corpus, while still supporting instant live Parquet inspection in-browser |
+| **3D Terrain Source** | Anchored harmonic diffusion `256×256` heightfield from real `y` + `CustomShaderMaterial` micro-relief | Flat minimap plane OR external DEM/mesh assets | Reconstructs genuine 3D valleys/cliffs directly from telemetry with zero unbundled 3D model files |
+| **3D Columns** | Faceted hexagonal `InstancedMesh` prisms with normal depth-tested vertical gradients | Additive glowing boxes OR `deck.gl` full map engine | Prevents neon white-out over roads while rendering 1,400 interactive hover/click bars in 1 draw call |
+| **LOS & Cover Analysis** | Precomputed `three-mesh-bvh` over displaced terrain (`<2ms` for 120 rays) | Unaccelerated brute-force triangle checks OR 2D flat distance | Makes interactive 360° Sniper Sightline Isovists and terrain cross-section charts responsive at 60 fps |
+| **Dual View Architecture** | Unified persistent Visor HUD cross-fading `WorldCanvas` (3D) ↔ `CanvasView` (2D) | Separate pages OR 3D-only / 2D-only | Preserves active match, zone, filters, and timeline across perspectives without UI layout jumps |

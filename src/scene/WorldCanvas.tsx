@@ -67,6 +67,7 @@ const SkyDome: React.FC<{ preset: LightingPreset }> = ({ preset }) => {
 
 interface WorldCanvasProps {
   lightingMode?: LightingPreset;
+  active?: boolean;
   children?: React.ReactNode;
   onPointerMissed?: () => void;
 }
@@ -78,6 +79,7 @@ interface WorldCanvasProps {
  */
 export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   lightingMode = 'overcast',
+  active = true,
   children,
   onPointerMissed,
 }) => {
@@ -103,6 +105,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
       }}
     >
       <Canvas
+        frameloop={active ? 'always' : 'never'}
         shadows
         dpr={[1, 2]}
         camera={{ position: [0, 68, 72], fov: 45, near: 0.25, far: 600 }}

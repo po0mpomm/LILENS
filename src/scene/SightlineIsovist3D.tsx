@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { Line } from '@react-three/drei';
+import { PackedHilbertRTree } from '../dsa/SpatialIndex';
 import { AggregateEvent, MapInfo, TerrainData } from '../types';
 import { sampleTerrainHeight, uvToWorldXZ, worldXZToUv } from './coord3D';
 import { TerrainHoverInfo } from './TerrainMesh';
@@ -46,7 +47,8 @@ export function computeSightlineIsovist(
   terrain: TerrainData | null,
   mapInfo: MapInfo,
   exploreEvents: AggregateEvent[],
-  verticalExag = 1.6
+  verticalExag = 1.6,
+  exploreRTree?: PackedHilbertRTree | null
 ): {
   stats: SightlineStats;
   fanGeometry: THREE.BufferGeometry;
@@ -55,7 +57,8 @@ export function computeSightlineIsovist(
 } {
   const aspect = mapInfo.w / Math.max(1, mapInfo.h);
   const eyePos = new THREE.Vector3(origin.worldX, origin.worldY + 1.85, origin.worldZ);
-  const raycaster = new THREE.Raycaster();
+  const raycaster = new THREE.Raycaster() as THREE.Raycaster & { firstHitOnly?: boolean };
+  raycaster.firstHitOnly = true;
   const dir = new THREE.Vector3();
 
   const radii = new Float32Array(RAY_COUNT);
@@ -121,10 +124,16 @@ export function computeSightlineIsovist(
   fanGeometry.setIndex(indices);
   fanGeometry.computeVertexNormals();
 
-  // Count historical Kills & Deaths visible inside this 360-deg BVH polygon
+  // Count historical Kills & Deaths visible inside this 360-deg BVH polygon (R-Tree narrowed)
   let killsInLOS = 0;
   let deathsInLOS = 0;
-  for (const ev of exploreEvents) {
+  const rUv = (MAX_WORLD_RADIUS + 1) / 100;
+  const candidateIndices = exploreRTree
+    ? exploreRTree.range(origin.u - rUv, origin.v - rUv, origin.u + rUv, origin.v + rUv)
+    : null;
+  const count = candidateIndices ? candidateIndices.length : exploreEvents.length;
+  for (let i = 0; i < count; i++) {
+    const ev = candidateIndices ? exploreEvents[candidateIndices[i]] : exploreEvents[i];
     const [ex, ez] = uvToWorldXZ(ev.u, ev.v, aspect);
     if (isPointInPolarFan(ex, ez, origin.worldX, origin.worldZ, radii)) {
       if (ev.code === 'K' || ev.code === 'BK') killsInLOS++;

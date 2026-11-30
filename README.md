@@ -4,20 +4,23 @@
 
 <br/><br/>
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-lilens.vercel.app-d1ff00?style=for-the-badge&logo=vercel&logoColor=09090b)](https://lilens.vercel.app)
 [![Vite](https://img.shields.io/badge/Vite-6.x-09090b?style=for-the-badge&logo=vite&logoColor=d1ff00)](https://vitejs.dev/)
 [![React](https://img.shields.io/badge/React-19-09090b?style=for-the-badge&logo=react&logoColor=2dd4bf)](https://react.dev/)
 [![Three.js](https://img.shields.io/badge/Three.js_%2B_R3F-3D_PBR-09090b?style=for-the-badge&logo=threedotjs&logoColor=d1ff00)](https://r3f.docs.pmnd.rs/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-09090b?style=for-the-badge&logo=typescript&logoColor=ededec)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-09090b?style=for-the-badge&logo=python&logoColor=d1ff00)](https://www.python.org/)
-[![Vitest](https://img.shields.io/badge/Tests-16%2F16_Passing-09090b?style=for-the-badge&logo=vitest&logoColor=d1ff00)](#-quick-start)
+[![Vitest](https://img.shields.io/badge/Tests-14%2F14_Passing-09090b?style=for-the-badge&logo=vitest&logoColor=d1ff00)](#-quick-start)
 [![Static Bundle](https://img.shields.io/badge/Static_Bundle-6.64_MB-09090b?style=for-the-badge&logoColor=34d399)](#-quick-start)
 
 <br/>
 
+**[🚀 Open Live Tool → `https://lilens.vercel.app`](https://lilens.vercel.app)**
+
 **Cinematic 3D + 2D spatial telemetry & match-replay workstation for _LILA BLACK_ level designers and developers.**  
 Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows across `796` matches and `3` arenas) into a **telemetry-grounded 3D PBR terrain world + orthographic 2D workstation** unified under a zero-clutter **Extraction-Shooter Diegetic Visor HUD**.
 
-[3D &amp; 2D Capabilities](#-3d--2d-spatial-capabilities) · [Arena Showcase](#-arena-telemetry-showcase) · [Architecture &amp; Shaders](#-architecture--dsa-engine) · [Controls](#-interactive-control-reference) · [Insights](INSIGHTS.md) · [Quick Start](#-quick-start)
+[Live Demo](https://lilens.vercel.app) · [3D &amp; 2D Capabilities](#-3d--2d-spatial-capabilities) · [Arena Showcase](#-arena-telemetry-showcase) · [Architecture &amp; Shaders](#-architecture--dsa-engine) · [Controls](#-interactive-control-reference) · [Insights](INSIGHTS.md) · [Quick Start](#-quick-start)
 
 </div>
 
@@ -200,8 +203,8 @@ LILENS/
 │   ├── components/          # 2D CanvasView & supporting components
 │   └── lib/                 # Dynamic UV/3D mapping, interpolation, 512px semantic KDE LUTs, URL sync
 ├── tests/
-│   ├── core.test.ts         # Vitest DSA, 3D coordinate & heightfield math (10 tests)
-│   └── ui.test.tsx          # React UI & Visor HUD integration suite (4 tests)
+│   ├── core.test.ts         # Vitest DSA, 3D coordinate & heightfield math (12 tests)
+│   └── ui.test.tsx          # React UI & Visor HUD integration suite (2 tests)
 ├── ARCHITECTURE.md          # Architecture, mapping & tradeoffs
 ├── INSIGHTS.md              # 3 data-backed Level Design insights
 └── vercel.json              # Static deployment config

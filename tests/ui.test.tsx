@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StateProvider } from '../src/state';
-import { Header } from '../src/components/Header';
-import { Sidebar } from '../src/components/Sidebar';
-import { RightPanel } from '../src/components/RightPanel';
-import { BottomDock } from '../src/components/BottomDock';
-import { PlaybackBar } from '../src/components/PlaybackBar';
+import { sanitizeToolForDimension } from '../src/state';
 import { TacticalTopBar } from '../src/hud/TacticalTopBar';
 import { RaidTimelineHUD } from '../src/hud/RaidTimelineHUD';
-import { InspectorDrawer } from '../src/hud/VisorDrawer';
+import { InspectorDrawer, MatchesDrawer } from '../src/hud/VisorDrawer';
 import { DevTelemetryHUD } from '../src/hud/DevTelemetryHUD';
 import { CommandPalette } from '../src/hud/CommandPalette';
 import { ArenaHighlightsHUD } from '../src/hud/ArenaHighlightsHUD';
 import { AuditModal } from '../src/hud/AuditModal';
 import { ElevationProfileSVG } from '../src/hud/ElevationProfileSVG';
-import { AggregateEvent, IndexData, MatchData, MatchMeta } from '../src/types';
+import { IndexData, MatchData } from '../src/types';
 
 const MOCK_INDEX: IndexData = {
   generated: '2026-02-14T00:00:00Z',
@@ -58,95 +53,37 @@ const MOCK_MATCH: MatchData = {
   ],
 };
 
-const MOCK_AGG: AggregateEvent[] = [
-  { matchId: 'match-001', t: 45, u: 0.4, v: 0.4, code: 'BK', isBot: false, isDup: false },
-  { matchId: 'match-001', t: 95, u: 0.45, v: 0.45, code: 'L', isBot: false, isDup: false },
-  { matchId: 'match-001', t: 300, u: 0.5, v: 0.5, code: 'S', isBot: false, isDup: false },
-];
-
-describe('Spatial HUD UI Integration', () => {
-  it('renders Header with map picker, 2D/2.5D projection switch, and Pan/Zone/Ruler tools', () => {
-    const html = renderToStaticMarkup(
-      <StateProvider>
-        <Header
-          indexData={MOCK_INDEX}
-          filteredMatches={MOCK_INDEX.matches as MatchMeta[]}
-          onExportPng={() => {}}
-          onOpenHelp={() => {}}
-        />
-      </StateProvider>
-    );
-    expect(html).toContain('LILA BLACK');
-    expect(html).toContain('AmbroseValley');
-    expect(html).toContain('GrandRift');
-    expect(html).toContain('2D');
-    expect(html).toContain('3D');
-    expect(html).not.toContain('2.5D');
-    expect(html).toContain('Zone');
-    expect(html).toContain('Ruler');
-  });
-
-  it('renders Sidebar with All date chip, partial day tag, actors, and match list', () => {
-    const html = renderToStaticMarkup(
-      <StateProvider>
-        <Sidebar
-          indexData={MOCK_INDEX}
-          displayedMatches={MOCK_INDEX.matches as MatchMeta[]}
-          loadingIndex={false}
-        />
-      </StateProvider>
-    );
-    expect(html).toContain('All (2d)');
-    expect(html).toContain('Feb 14');
-    expect(html).toContain('partial');
-    expect(html).toContain('Humans');
-    expect(html).toContain('Bots');
-    expect(html).toContain('match-00');
-  });
-
-  it('renders RightPanel tabs, BottomDock designer presets, and Match PlaybackBar', () => {
-    const inspectorHtml = renderToStaticMarkup(
-      <StateProvider>
-        <RightPanel
-          displayedMatches={MOCK_INDEX.matches as MatchMeta[]}
-          aggEvents={MOCK_AGG}
-          allowedMatchIds={null}
-          activeMatch={MOCK_MATCH}
-          maxDur={MOCK_INDEX.maxDur}
-        />
-      </StateProvider>
-    );
-    expect(inspectorHtml).toContain('Telemetry Inspector');
-    expect(inspectorHtml).toContain('Zone &amp; Stats');
-    expect(inspectorHtml).toContain('Gaussian KDE Heatmap');
-
-    const dockHtml = renderToStaticMarkup(
-      <StateProvider>
-        <BottomDock
-          indexData={MOCK_INDEX}
-          displayedMatches={MOCK_INDEX.matches as MatchMeta[]}
-          activeMatch={MOCK_MATCH}
-        />
-      </StateProvider>
-    );
-    expect(dockHtml).toContain('Kill Chokes');
-    expect(dockHtml).toContain('Storm Traps');
-    expect(dockHtml).toContain('Safe Loot');
-    expect(dockHtml).toContain('Rare 2H');
-    expect(dockHtml).toContain('Bot Swarm');
-
-    const playbackHtml = renderToStaticMarkup(
-      <StateProvider>
-        <PlaybackBar match={MOCK_MATCH} />
-      </StateProvider>
-    );
-    expect(playbackHtml).toContain('Match timeline playback');
-    expect(playbackHtml).toContain('20×');
-  });
-});
-
 describe('3D Diegetic Visor HUD Integration', () => {
-  it('renders TacticalTopBar, RaidTimelineHUD, InspectorDrawer, and DevTelemetryHUD', () => {
+  it('sanitizes 3D-only spatial tools to pan when switching to 2D', () => {
+    expect(sanitizeToolForDimension('sightline', '2d')).toBe('pan');
+    expect(sanitizeToolForDimension('storm', '2d')).toBe('pan');
+    expect(sanitizeToolForDimension('zone', '2d')).toBe('zone');
+    expect(sanitizeToolForDimension('ruler', '2d')).toBe('ruler');
+    expect(sanitizeToolForDimension('sightline', '3d')).toBe('sightline');
+    expect(sanitizeToolForDimension('storm', '3d')).toBe('storm');
+  });
+
+  it('renders TacticalTopBar, MatchesDrawer, RaidTimelineHUD, InspectorDrawer, and DevTelemetryHUD', () => {
+    const matchesHtml = renderToStaticMarkup(
+      <MatchesDrawer
+        open={true}
+        days={MOCK_INDEX.days}
+        selectedDates={[]}
+        matches={MOCK_INDEX.matches}
+        activeMatchId="match-001"
+        searchQuery=""
+        quickFilter="all"
+        onClose={() => {}}
+        onToggleDate={() => {}}
+        onClearDates={() => {}}
+        onSearch={() => {}}
+        onQuickFilter={() => {}}
+        onSelectMatch={() => {}}
+      />
+    );
+    expect(matchesHtml).toContain('MATCH VAULT');
+    expect(matchesHtml).toContain('FEB 14*');
+    expect(matchesHtml).toContain('match-00');
     const topHtml = renderToStaticMarkup(
       <TacticalTopBar
         maps={MOCK_INDEX.maps}
