@@ -5,11 +5,15 @@ interface RaidTimelineHUDProps {
   mode: Mode;
   activePreset: DesignerPreset | null;
   coverageMode: boolean;
+  swarmActive?: boolean;
+  swarmT?: number;
+  swarmMatchCount?: number;
   match: MatchData | null;
   playback: { t: number; playing: boolean; speed: number; loop: boolean };
   kpis: { matches: number; kills: number; deaths: number; loot: number };
   onApplyPreset: (preset: DesignerPreset) => void;
   onToggleCoverage: () => void;
+  onToggleSwarm?: () => void;
   onTogglePlay: () => void;
   onSeek: (t: number) => void;
   onSetSpeed: (speed: number) => void;
@@ -29,11 +33,15 @@ export const RaidTimelineHUD: React.FC<RaidTimelineHUDProps> = ({
   mode,
   activePreset,
   coverageMode,
+  swarmActive = false,
+  swarmT = 0,
+  swarmMatchCount = 0,
   match,
   playback,
   kpis,
   onApplyPreset,
   onToggleCoverage,
+  onToggleSwarm,
   onTogglePlay,
   onSeek,
   onSetSpeed,
@@ -146,6 +154,16 @@ export const RaidTimelineHUD: React.FC<RaidTimelineHUDProps> = ({
         >
           DEAD ZONES
         </button>
+        {onToggleSwarm && (
+          <button
+            type="button"
+            className={`visor-btn ${swarmActive ? 'active-cyan' : ''}`}
+            onClick={onToggleSwarm}
+            title="Animate 40 real matches simultaneously across 3D terrain"
+          >
+            {swarmActive ? `SWARM ${fmtTime(swarmT)} (${swarmMatchCount}M)` : 'SWARM FLOW'}
+          </button>
+        )}
         <button
           type="button"
           className={`visor-btn ${activePreset === 'bot_swarm' && !coverageMode ? 'active' : ''}`}

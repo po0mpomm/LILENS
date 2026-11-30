@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import './hud/visor.css';
 import { CanvasView } from './components/CanvasView';
+import { ArenaHighlightsHUD } from './hud/ArenaHighlightsHUD';
+import { AuditModal } from './hud/AuditModal';
+import { CommandPalette } from './hud/CommandPalette';
 import { DevTelemetryHUD } from './hud/DevTelemetryHUD';
+import { ElevationProfileSVG } from './hud/ElevationProfileSVG';
 import { RaidTimelineHUD } from './hud/RaidTimelineHUD';
 import { TacticalTopBar } from './hud/TacticalTopBar';
 import { InspectorDrawer, MatchesDrawer } from './hud/VisorDrawer';
@@ -12,16 +16,23 @@ import {
   loadIndex,
   loadMatch,
   loadTerrain,
+  registerCustomMatch,
 } from './lib/dataLoader';
+import { computeMapHealthAudit } from './lib/mapHealthAudit';
+import { parseDroppedTelemetryFile } from './lib/parquetDrop';
+import { buildRaidChronicle } from './lib/raidChronicle';
+import { sampleTerrainHeight } from './scene/coord3D';
 import { CameraRig } from './scene/CameraRig';
 import { Event3DItem, EventBeacons3D } from './scene/EventBeacons3D';
 import { buildHeatmap3D } from './scene/heatmapTexture3D';
+import { computeSightlineIsovist, SightlineIsovist3D } from './scene/SightlineIsovist3D';
 import { computeRuler3DStats, Ruler3DPoint, SpatialTools3D } from './scene/SpatialTools3D';
 import { StormDome } from './scene/StormDome';
+import { SwarmFlow3D } from './scene/SwarmFlow3D';
 import { TerrainHoverInfo, TerrainMesh } from './scene/TerrainMesh';
 import { Trajectories3D } from './scene/Trajectories3D';
 import { PillarHoverInfo, VolumetricHeatmap } from './scene/VolumetricHeatmap';
-import { WorldCanvas } from './scene/WorldCanvas';
+import { LightingPreset, WorldCanvas } from './scene/WorldCanvas';
 import { WorldLabels3D } from './scene/WorldLabels3D';
 import { StateProvider, useAppState } from './state';
 import {
@@ -66,9 +77,14 @@ function UnifiedShell() {
   const [hoveredEvent, setHoveredEvent] = useState<Event3DItem | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<Event3DItem | null>(null);
 
-  const [matchesOpen, setMatchesOpen] = useState(true);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  // Full-bleed War-Room default: 95%+ 3D world open; drawers slide in via V / I / CMD+K
+  const [matchesOpen, setMatchesOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [devHudOpen, setDevHudOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [showExfils, setShowExfils] = useState(false);
+  const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [dossierOpen, setDossierOpen] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [coverageMode, setCoverageMode] = useState(false);
@@ -77,10 +93,19 @@ function UnifiedShell() {
   const [showContours, setShowContours] = useState(true);
   const [showKillArcs, setShowKillArcs] = useState(true);
   const [verticalExag, setVerticalExag] = useState(1.6);
+  const [lightingMode, setLightingMode] = useState<LightingPreset>('overcast');
+  const [splitMode, setSplitMode] = useState<'off' | 'phase' | 'actors'>('off');
+  const [splitU, setSplitU] = useState(0.5);
 
   const [hoverInfo, setHoverInfo] = useState<TerrainHoverInfo | null>(null);
   const [zoneCornerA, setZoneCornerA] = useState<[number, number] | null>(null);
   const [rulerPoints, setRulerPoints] = useState<Ruler3DPoint[]>([]);
+  const [sightlineOrigin, setSightlineOrigin] = useState<TerrainHoverInfo | null>(null);
+  const [stormSimCenter, setStormSimCenter] = useState<[number, number] | null>(null);
+  const [stormSimRadiusU, setStormSimRadiusU] = useState(260);
+  const [swarmActive, setSwarmActive] = useState(false);
+  const [swarmMatches, setSwarmMatches] = useState<MatchData[]>([]);
+  const [swarmT, setSwarmT] = useState(0);
 
   useEffect(() => {
     loadIndex()
@@ -310,14 +335,17 @@ function UnifiedShell() {
     exploreEvents,
   ]);
 
-  // GPU KDE heatmap texture + volumetric density grid
+  // GPU KDE heatmap texture + volumetric density grid (plus Split-Lens comparison B texture)
   const heatmap3D = useMemo(() => {
+    const actorA = splitMode === 'actors' ? 'human' : state.heatmapOpts.actorSplit;
+    const rangeA: [number, number] = splitMode === 'phase' ? [0, 180] : state.exploreTimeRange;
+    const layerA = splitMode !== 'off' && state.heatmap === 'off' ? 'traffic' : state.heatmap;
     return buildHeatmap3D(
       heatmaps,
-      state.heatmap,
-      state.heatmapOpts.actorSplit,
+      layerA,
+      actorA,
       state.heatmapOpts.radius,
-      state.exploreTimeRange,
+      rangeA,
       coverageMode
     );
   }, [
@@ -327,6 +355,29 @@ function UnifiedShell() {
     state.heatmapOpts.radius,
     state.exploreTimeRange,
     coverageMode,
+    splitMode,
+  ]);
+
+  const heatmap3DB = useMemo(() => {
+    if (splitMode === 'off') return null;
+    const layerB = state.heatmap === 'off' ? 'traffic' : state.heatmap;
+    const actorB = splitMode === 'actors' ? 'bot' : state.heatmapOpts.actorSplit;
+    const rangeB: [number, number] = splitMode === 'phase' ? [180, 99999] : state.exploreTimeRange;
+    return buildHeatmap3D(
+      heatmaps,
+      layerB,
+      actorB,
+      state.heatmapOpts.radius,
+      rangeB,
+      false
+    );
+  }, [
+    heatmaps,
+    state.heatmap,
+    state.heatmapOpts.actorSplit,
+    state.heatmapOpts.radius,
+    state.exploreTimeRange,
+    splitMode,
   ]);
 
   useEffect(() => {
@@ -334,6 +385,12 @@ function UnifiedShell() {
       heatmap3D?.texture.dispose();
     };
   }, [heatmap3D]);
+
+  useEffect(() => {
+    return () => {
+      heatmap3DB?.texture.dispose();
+    };
+  }, [heatmap3DB]);
 
   const zoneStats = useMemo(() => {
     if (!state.zoneRect) return null;
@@ -374,8 +431,15 @@ function UnifiedShell() {
     if (rulerPoints.length !== 2 || !indexData || !state.map) return null;
     const mapInfo = indexData.maps[state.map];
     if (!mapInfo) return null;
-    return computeRuler3DStats(rulerPoints[0], rulerPoints[1], mapInfo, terrainMesh);
-  }, [rulerPoints, indexData, state.map, terrainMesh]);
+    return computeRuler3DStats(
+      rulerPoints[0],
+      rulerPoints[1],
+      mapInfo,
+      terrainMesh,
+      terrainData,
+      verticalExag
+    );
+  }, [rulerPoints, indexData, state.map, terrainMesh, terrainData, verticalExag]);
 
   const activePillar = selectedPillar ?? hoveredPillar;
   const pillarBreakdown = useMemo(() => {
@@ -420,7 +484,12 @@ function UnifiedShell() {
 
   const handleTerrainClick = useCallback(
     (info: TerrainHoverInfo) => {
-      if (state.activeTool === 'ruler') {
+      if (state.activeTool === 'storm') {
+        setStormSimCenter([info.u, info.v]);
+        setStormDome(true);
+      } else if (state.activeTool === 'sightline') {
+        setSightlineOrigin(info);
+      } else if (state.activeTool === 'ruler') {
         setRulerPoints((prev) => {
           const next = prev.length >= 2 ? [info] : [...prev, info];
           if (next.length === 2) setInspectorOpen(true);
@@ -440,6 +509,45 @@ function UnifiedShell() {
       }
     },
     [state.activeTool, zoneCornerA, dispatch]
+  );
+
+  // Preload up to 40 matches for multi-match 3D Swarm Flow Time-Lapse or Audit Exfil inference
+  useEffect(() => {
+    if ((!swarmActive && !showExfils && !auditOpen) || state.mode !== 'explore') return;
+    let cancelled = false;
+    const sampleIds = displayedMatches.slice(0, swarmActive ? 40 : 15).map((m) => m.id);
+    Promise.all(sampleIds.map((id) => loadMatch(id).catch(() => null))).then((res) => {
+      if (!cancelled) setSwarmMatches(res.filter((x): x is MatchData => x !== null));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [swarmActive, showExfils, auditOpen, state.mode, displayedMatches]);
+
+  // Animate Swarm Flow clock (t = 0 -> 820s looping at 28x speed)
+  useEffect(() => {
+    if (!swarmActive || state.mode !== 'explore' || swarmMatches.length === 0) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      setSwarmT((prev) => (prev + dt * 28 > 820 ? 0 : prev + dt * 28));
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [swarmActive, state.mode, swarmMatches.length]);
+
+  const handleDropTelemetryFile = useCallback(
+    async (file: File) => {
+      if (!indexData) throw new Error('Index not loaded yet');
+      const parsed = await parseDroppedTelemetryFile(file, indexData.maps, state.map);
+      registerCustomMatch(parsed);
+      setDimension('3d');
+      dispatch({ type: 'SELECT_MATCH', matchId: parsed.id, map: parsed.map });
+    },
+    [indexData, state.map, dispatch]
   );
 
   const handleSetDimension = useCallback(
@@ -466,7 +574,7 @@ function UnifiedShell() {
   }, [dimension, state.map]);
 
   const handleShareLink = useCallback(() => {
-    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+    navigator.clipboard?.writeText(window.location.href).catch(() => { });
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 1800);
   }, []);
@@ -474,6 +582,11 @@ function UnifiedShell() {
   // Designer & Developer keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdkOpen((o) => !o);
+        return;
+      }
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === '2') handleSetDimension('2d');
@@ -484,6 +597,7 @@ function UnifiedShell() {
         e.preventDefault();
         dispatch({ type: 'SET_PLAYBACK', playback: { playing: !state.playback.playing } });
       } else if (e.key === 'Escape') {
+        if (cmdkOpen) setCmdkOpen(false);
         dispatch({ type: 'SET_ZONE_RECT', zone: null });
         setRulerPoints([]);
         setZoneCornerA(null);
@@ -491,9 +605,54 @@ function UnifiedShell() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleSetDimension, state.mode, state.playback.playing, dispatch]);
+  }, [handleSetDimension, state.mode, state.playback.playing, cmdkOpen, dispatch]);
 
   const mapInfo = indexData && state.map ? indexData.maps[state.map] : null;
+
+  const sightlineData = useMemo(() => {
+    if (!sightlineOrigin || !mapInfo) return null;
+    return computeSightlineIsovist(
+      sightlineOrigin,
+      terrainMesh,
+      terrainData,
+      mapInfo,
+      exploreEvents,
+      verticalExag
+    );
+  }, [sightlineOrigin, mapInfo, terrainMesh, terrainData, exploreEvents, verticalExag]);
+
+  useEffect(() => {
+    return () => {
+      sightlineData?.fanGeometry.dispose();
+    };
+  }, [sightlineData]);
+
+  const stormSimStats = useMemo(() => {
+    if (!stormSimCenter || !mapInfo) return null;
+    const stormEvents = exploreEvents.filter((e) => e.code === 'S');
+    const rUv = stormSimRadiusU / Math.max(1, mapInfo.scale);
+    let insideSaved = 0;
+    for (const ev of stormEvents) {
+      if (Math.hypot(ev.u - stormSimCenter[0], ev.v - stormSimCenter[1]) <= rUv) insideSaved++;
+    }
+    const pctSaved = stormEvents.length > 0 ? (insideSaved / stormEvents.length) * 100 : 0;
+    return {
+      totalStorm: stormEvents.length,
+      savedCount: insideSaved,
+      pctSaved,
+      worldRadius3D: rUv * 100,
+    };
+  }, [stormSimCenter, stormSimRadiusU, mapInfo, exploreEvents]);
+
+  const auditReport = useMemo(() => {
+    const sample = activeMatch ? [activeMatch, ...swarmMatches] : swarmMatches;
+    return computeMapHealthAudit(heatmaps, exploreEvents, displayedMatches, sample);
+  }, [heatmaps, exploreEvents, displayedMatches, activeMatch, swarmMatches]);
+
+  const chronicleBeats = useMemo(() => {
+    if (state.mode !== 'match' || !activeMatch || !mapInfo) return [];
+    return buildRaidChronicle(activeMatch, mapInfo);
+  }, [state.mode, activeMatch, mapInfo]);
 
   return (
     <div className="stage-viewport">
@@ -516,11 +675,15 @@ function UnifiedShell() {
       {/* 3D Realistic PBR Terrain Stage (default) */}
       <div className={`stage-layer ${dimension === '3d' ? 'active' : 'inactive'}`}>
         {mapInfo && (
-          <WorldCanvas>
+          <WorldCanvas lightingMode={lightingMode}>
             <TerrainMesh
               mapInfo={mapInfo}
               terrain={terrainData}
               heatmapTexture={heatmap3D?.texture ?? null}
+              heatmapTextureB={heatmap3DB?.texture ?? null}
+              splitEnabled={splitMode !== 'off'}
+              splitU={splitU}
+              nightMode={lightingMode === 'night'}
               heatmapOpacity={state.heatmapOpts.opacity}
               mapDim={state.mapDim}
               showContours={showContours}
@@ -539,6 +702,7 @@ function UnifiedShell() {
               terrain={terrainData}
               opacity={state.heatmapOpts.opacity}
               visible={volumetricPillars && !coverageMode && state.heatmap !== 'off'}
+              interactive={state.activeTool === 'pan'}
               verticalExag={verticalExag}
               onHoverPillar={setHoveredPillar}
               onClickPillar={(info) => {
@@ -555,8 +719,22 @@ function UnifiedShell() {
 
             <StormDome
               mapInfo={mapInfo}
-              visible={stormDome || state.heatmap === 'storm'}
+              visible={stormDome || state.heatmap === 'storm' || stormSimCenter !== null}
+              centerUv={stormSimCenter ?? [0.5, 0.5]}
+              radius={stormSimStats ? stormSimStats.worldRadius3D : 45}
             />
+
+            {swarmActive && state.mode === 'explore' && (
+              <SwarmFlow3D
+                matches={swarmMatches}
+                mapInfo={mapInfo}
+                terrain={terrainData}
+                swarmT={swarmT}
+                showHumans={state.actors.humans}
+                showBots={state.actors.bots}
+                verticalExag={verticalExag}
+              />
+            )}
 
             {state.mode === 'match' && (
               <Trajectories3D
@@ -585,6 +763,7 @@ function UnifiedShell() {
               verticalExag={verticalExag}
               showKillArcs={showKillArcs && state.mode === 'match'}
               showEventLabels={state.mode === 'match'}
+              interactive={state.activeTool === 'pan'}
               onHoverEvent={setHoveredEvent}
               onClickEvent={(ev) => {
                 setSelectedEvent(ev);
@@ -603,6 +782,7 @@ function UnifiedShell() {
               mapInfo={mapInfo}
               terrain={terrainData}
               showGrid={state.showGrid}
+              exfils={showExfils ? auditReport.exfils : []}
               verticalExag={verticalExag}
             />
 
@@ -613,6 +793,13 @@ function UnifiedShell() {
               zoneRect={state.zoneRect}
               rulerPoints={rulerPoints}
               verticalExag={verticalExag}
+            />
+
+            <SightlineIsovist3D
+              fanGeometry={sightlineData?.fanGeometry ?? null}
+              perimeterPts={sightlineData?.perimeterPts ?? []}
+              blockedPts={sightlineData?.blockedPts ?? []}
+              origin={sightlineOrigin}
             />
 
             <CameraRig
@@ -661,6 +848,29 @@ function UnifiedShell() {
             onSetTool={(tool) => {
               dispatch({ type: 'SET_TOOL', tool });
               setZoneCornerA(null);
+              setHoveredPillar(null);
+              setHoveredEvent(null);
+              setSelectedPillar(null);
+              setSelectedEvent(null);
+              if (tool !== 'ruler') setRulerPoints([]);
+              if (tool !== 'sightline') setSightlineOrigin(null);
+              if (tool !== 'storm') setStormSimCenter(null);
+
+              if (tool === 'storm') {
+                setStormSimCenter(state.map === 'Lockdown' ? [0.72, 0.74] : [0.5, 0.5]);
+                setStormDome(true);
+              } else if (tool === 'sightline' && mapInfo) {
+                const wy = sampleTerrainHeight(terrainData, 0.5, 0.5, verticalExag);
+                const rawY = (mapInfo.yMin ?? 0) + (wy / (100 * verticalExag)) * mapInfo.scale;
+                setSightlineOrigin({
+                  u: 0.5,
+                  v: 0.5,
+                  worldX: 0,
+                  worldY: wy,
+                  worldZ: 0,
+                  rawY,
+                });
+              }
             }}
             onTopDownSnap={() => setTopDownSignal((s) => s + 1)}
             onResetCamera={() => {
@@ -672,8 +882,11 @@ function UnifiedShell() {
             onToggleMatches={() => setMatchesOpen((o) => !o)}
             onToggleLayers={() => setInspectorOpen((o) => !o)}
             onToggleDevHud={() => setDevHudOpen((o) => !o)}
+            onOpenAudit={() => setAuditOpen((o) => !o)}
+            auditOpen={auditOpen}
             onSnapshot={handleSnapshot}
             onShareLink={handleShareLink}
+            onOpenCmdK={() => setCmdkOpen(true)}
             copiedLink={copiedLink}
           />
         )}
@@ -720,6 +933,8 @@ function UnifiedShell() {
           showGrid={state.showGrid}
           showKillArcs={showKillArcs}
           verticalExag={verticalExag}
+          lightingMode={lightingMode}
+          splitMode={splitMode}
           zoneRect={state.zoneRect}
           zoneStats={zoneStats}
           rulerStats={rulerStats}
@@ -736,6 +951,8 @@ function UnifiedShell() {
           onToggleGrid={() => dispatch({ type: 'TOGGLE_GRID' })}
           onToggleKillArcs={() => setShowKillArcs((k) => !k)}
           onSetVerticalExag={setVerticalExag}
+          onSetLightingMode={setLightingMode}
+          onSetSplitMode={setSplitMode}
           onClearZone={() => dispatch({ type: 'SET_ZONE_RECT', zone: null })}
           onInspectMatch={(matchId) => dispatch({ type: 'SELECT_MATCH', matchId })}
           onClearRuler={() => setRulerPoints([])}
@@ -750,6 +967,9 @@ function UnifiedShell() {
           mode={state.mode}
           activePreset={state.activePreset}
           coverageMode={coverageMode}
+          swarmActive={swarmActive}
+          swarmT={swarmT}
+          swarmMatchCount={swarmMatches.length}
           match={activeMatch}
           playback={state.playback}
           kpis={kpis}
@@ -759,6 +979,7 @@ function UnifiedShell() {
             dispatch({ type: 'APPLY_PRESET', preset, index: indexData });
           }}
           onToggleCoverage={() => setCoverageMode((c) => !c)}
+          onToggleSwarm={() => setSwarmActive((s) => !s)}
           onTogglePlay={() =>
             dispatch({ type: 'SET_PLAYBACK', playback: { playing: !state.playback.playing } })
           }
@@ -773,14 +994,261 @@ function UnifiedShell() {
           <div className="visor-fpp-reticle" aria-hidden="true" />
         )}
 
+        {dimension === '3d' && splitMode !== 'off' && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              top: 66,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '6px 14px',
+              borderRadius: 4,
+              borderColor: 'rgba(209, 255, 0, 0.5)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              zIndex: 33,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <strong style={{ color: '#2dd4bf' }}>
+              {splitMode === 'phase' ? 'EARLY 0-3M' : 'HUMANS'}
+            </strong>
+            <input
+              type="range"
+              aria-label="3D Split Lens Position"
+              min={0.05}
+              max={0.95}
+              step={0.01}
+              value={splitU}
+              onChange={(e) => setSplitU(Number(e.target.value))}
+              style={{ width: 130, accentColor: '#d1ff00' }}
+            />
+            <strong style={{ color: '#f59e0b' }}>
+              {splitMode === 'phase' ? 'LATE 3M+' : 'BOTS'}
+            </strong>
+            <button type="button" className="visor-btn" onClick={() => setSplitMode('off')}>
+              ✕
+            </button>
+          </div>
+        )}
+
+        {dimension === '3d' && state.activeTool !== 'pan' && !stormSimStats && !sightlineData && !rulerStats && splitMode === 'off' && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              top: 66,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '7px 14px',
+              borderRadius: 4,
+              borderColor: 'rgba(209, 255, 0, 0.55)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              color: '#d1ff00',
+              zIndex: 31,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {state.activeTool === 'zone' &&
+              (zoneCornerA
+                ? 'ZONE TOOL: CLICK 2ND CORNER ON TERRAIN'
+                : 'ZONE TOOL: CLICK 1ST CORNER ON TERRAIN')}
+            {state.activeTool === 'ruler' &&
+              (rulerPoints.length === 1
+                ? 'LASER LOS: CLICK POINT B ON TERRAIN'
+                : 'LASER LOS: CLICK POINT A ON TERRAIN')}
+            {state.activeTool === 'sightline' && 'SIGHTLINE LAB: CLICK ANY SPOT ON TERRAIN'}
+            {state.activeTool === 'storm' && 'STORM SIM: CLICK ANYWHERE TO MOVE SAFE ZONE'}
+          </div>
+        )}
+
+        {dimension === '3d' && stormSimStats && stormSimCenter && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              top: 66,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 14px',
+              borderRadius: 4,
+              borderColor: 'rgba(192, 132, 252, 0.55)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              zIndex: 32,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <strong style={{ color: '#c084fc' }}>STORM SANDBOX</strong>
+            <span>
+              SAVES{' '}
+              <strong style={{ color: '#34d399' }}>
+                {stormSimStats.savedCount}/{stormSimStats.totalStorm}
+              </strong>{' '}
+              STORM DEATHS ({stormSimStats.pctSaved.toFixed(1)}%)
+            </span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>R {stormSimRadiusU}u</span>
+              <input
+                type="range"
+                min={100}
+                max={450}
+                step={10}
+                value={stormSimRadiusU}
+                onChange={(e) => setStormSimRadiusU(Number(e.target.value))}
+                style={{ width: 80, accentColor: '#c084fc' }}
+              />
+            </label>
+            <button type="button" className="visor-btn" onClick={() => setStormSimCenter(null)}>
+              ✕
+            </button>
+          </div>
+        )}
+
+        {dimension === '3d' && sightlineData && !stormSimStats && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              top: 66,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 14px',
+              borderRadius: 4,
+              borderColor: 'rgba(45, 212, 191, 0.55)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              zIndex: 31,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <strong style={{ color: '#2dd4bf' }}>360° BVH SIGHTLINE</strong>
+            <span>
+              EXPOSURE <strong style={{ color: '#d1ff00' }}>{sightlineData.stats.exposurePct.toFixed(0)}%</strong>
+            </span>
+            <span>
+              AVG SHOT <strong>{sightlineData.stats.avgRangeU.toFixed(0)}u</strong> · MAX{' '}
+              <strong>{sightlineData.stats.maxRangeU.toFixed(0)}u</strong>
+            </span>
+            <span>
+              IN LOS: <strong style={{ color: '#ff3b5c' }}>{sightlineData.stats.killsInLOS}K</strong>{' '}
+              <strong style={{ color: '#ff7a2f' }}>{sightlineData.stats.deathsInLOS}D</strong>
+            </span>
+            <button type="button" className="visor-btn" onClick={() => setSightlineOrigin(null)}>
+              ✕
+            </button>
+          </div>
+        )}
+
+        {dimension === '3d' && rulerStats && !stormSimStats && !sightlineData && splitMode === 'off' && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              top: 66,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 14px',
+              borderRadius: 4,
+              borderColor: rulerStats.clearLOS
+                ? 'rgba(45, 212, 191, 0.5)'
+                : 'rgba(255, 59, 92, 0.5)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: 11,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              zIndex: 31,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <div>
+              <div style={{ color: rulerStats.clearLOS ? '#2dd4bf' : '#ff3b5c', fontWeight: 700 }}>
+                {rulerStats.clearLOS ? 'LOS CLEAR' : 'LOS BLOCKED'}
+              </div>
+              <div>
+                {rulerStats.horizDist.toFixed(1)}u · ΔY {rulerStats.deltaY >= 0 ? '+' : ''}
+                {rulerStats.deltaY.toFixed(1)}u
+              </div>
+            </div>
+            <ElevationProfileSVG
+              profile={rulerStats.profile}
+              clearLOS={rulerStats.clearLOS}
+              width={190}
+              height={42}
+            />
+            <button type="button" className="visor-btn" onClick={() => setRulerPoints([])}>
+              ✕
+            </button>
+          </div>
+        )}
+
+        {state.mode === 'match' && chronicleBeats.length > 0 && (
+          <div
+            className="visor-glass visor-interactive"
+            style={{
+              position: 'fixed',
+              bottom: 72,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '5px 10px',
+              borderRadius: 4,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              zIndex: 23,
+              fontFamily: 'var(--font-mono)',
+              fontSize: 10,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span style={{ color: '#64748b', letterSpacing: '0.08em' }}>CHRONICLE</span>
+            {chronicleBeats.map((beat) => (
+              <button
+                key={beat.id}
+                type="button"
+                className="visor-btn"
+                style={{
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: beat.color,
+                  fontSize: 10,
+                  padding: '3px 7px',
+                }}
+                onClick={() => {
+                  dispatch({ type: 'SET_PLAYBACK', playback: { t: beat.t } });
+                  setFlyTarget((prev) => ({
+                    u: beat.u,
+                    v: beat.v,
+                    close: true,
+                    seq: (prev?.seq ?? 0) + 1,
+                  }));
+                }}
+              >
+                {beat.tag} · {beat.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {dimension === '3d' && (selectedEvent ?? hoveredEvent) && !pillarBreakdown && (() => {
           const ev = (selectedEvent ?? hoveredEvent)!;
           const label =
             ev.code === 'K' ? 'KILL' :
-            ev.code === 'BK' ? 'BOT KILL' :
-            ev.code === 'D' ? 'DEATH' :
-            ev.code === 'BD' ? 'BOT DEATH' :
-            ev.code === 'S' ? 'STORM DEATH' : 'LOOT';
+              ev.code === 'BK' ? 'BOT KILL' :
+                ev.code === 'D' ? 'DEATH' :
+                  ev.code === 'BD' ? 'BOT DEATH' :
+                    ev.code === 'S' ? 'STORM DEATH' : 'LOOT';
           const mins = Math.floor(ev.t / 60);
           const secs = String(ev.t % 60).padStart(2, '0');
           return (
@@ -908,6 +1376,70 @@ function UnifiedShell() {
               rulerPoints.length === 1 &&
               ' · CLICK 2ND POINT FOR LOS'}
           </div>
+        )}
+
+        <ArenaHighlightsHUD
+          activeMap={state.map}
+          mapInfo={mapInfo}
+          visible={dossierOpen && !matchesOpen && state.mode === 'explore'}
+          onDismiss={() => setDossierOpen(false)}
+          onFlyToFinding={(u, v, preset) => {
+            if (indexData) {
+              setCoverageMode(false);
+              dispatch({ type: 'APPLY_PRESET', preset, index: indexData });
+            }
+            setDimension('3d');
+            setCameraMode('orbit');
+            setFlyTarget((prev) => ({ u, v, close: true, seq: (prev?.seq ?? 0) + 1 }));
+          }}
+        />
+
+        {indexData && (
+          <AuditModal
+            open={auditOpen}
+            activeMap={state.map}
+            report={auditReport}
+            showExfils={showExfils}
+            onClose={() => setAuditOpen(false)}
+            onFlyToSector={(u, v) => {
+              setDimension('3d');
+              setCameraMode('orbit');
+              setFlyTarget((prev) => ({ u, v, close: true, seq: (prev?.seq ?? 0) + 1 }));
+            }}
+            onToggleExfils={() => setShowExfils((e) => !e)}
+            onDropFile={handleDropTelemetryFile}
+          />
+        )}
+
+        {indexData && (
+          <CommandPalette
+            open={cmdkOpen}
+            maps={Object.keys(indexData.maps)}
+            matches={indexData.matches}
+            onClose={() => setCmdkOpen(false)}
+            onSelectMap={(map) => {
+              dispatch({ type: 'SET_MAP', map });
+              setRulerPoints([]);
+              setZoneCornerA(null);
+            }}
+            onApplyPreset={(preset) => {
+              setCoverageMode(false);
+              dispatch({ type: 'APPLY_PRESET', preset, index: indexData });
+            }}
+            onToggleCoverage={() => setCoverageMode((c) => !c)}
+            onSetDimension={handleSetDimension}
+            onFlyFinding={(map, u, v, preset) => {
+              dispatch({ type: 'SET_MAP', map });
+              setCoverageMode(false);
+              dispatch({ type: 'APPLY_PRESET', preset, index: indexData });
+              setDimension('3d');
+              setCameraMode('orbit');
+              setFlyTarget((prev) => ({ u, v, close: true, seq: (prev?.seq ?? 0) + 1 }));
+            }}
+            onSelectMatch={(matchId, map) => {
+              dispatch({ type: 'SELECT_MATCH', matchId, map });
+            }}
+          />
         )}
 
         {errorMsg && (

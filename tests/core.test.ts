@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { clampPan, fitMapToViewport, screenToUv, uvToScreen, uvToWorld, uvWorldDistance } from '../src/lib/mapping';
 import { getPlayerDeathTime, positionAtTime, positionAtTime3D } from '../src/lib/interp';
 import { sampleTerrainHeight, uvToWorldXZ, worldXZToUv } from '../src/scene/coord3D';
+import { isPointInPolarFan } from '../src/scene/SightlineIsovist3D';
+import { computeGini, computeMapHealthAudit, inferExfilZones } from '../src/lib/mapHealthAudit';
+import { buildRaidChronicle } from '../src/lib/raidChronicle';
 import {
   buildExploreGridFromEvents,
   buildMatchGrid,
@@ -17,7 +20,7 @@ import { PackedHilbertRTree } from '../src/dsa/SpatialIndex';
 import { clusterVisibleEvents } from '../src/dsa/ClusterIndex';
 import { gaussianBlurKDE } from '../src/dsa/GaussianKDE';
 import { lowerBound, rdpSimplifyPath, upperBound } from '../src/dsa/BinaryTimeline';
-import { AggregateEvent, AppState, PlayerData } from '../src/types';
+import { AggregateEvent, AppState, MatchData, PlayerData } from '../src/types';
 
 describe('mapping.ts (dynamic MapInfo)', () => {
   it('maps canonical AmbroseValley worked example to ~(78, 890) and recovers world coords', () => {
@@ -351,5 +354,68 @@ describe('3D Coordinate & Terrain Heightfield Math', () => {
     };
     const centerH = sampleTerrainHeight(terrain, 0.5, 0.5, 1.0);
     expect(centerH).toBeCloseTo(30, 5);
+  });
+
+  it('checks 360-deg polar sightline isovist containment accurately', () => {
+    const radii = new Float32Array(8).fill(20);
+    radii[0] = 5; // East (+X) occluded at 5 units
+    expect(isPointInPolarFan(3, 0.5, 0, 0, radii)).toBe(true);
+    expect(isPointInPolarFan(12, 0.5, 0, 0, radii)).toBe(false);
+    expect(isPointInPolarFan(-12, 0, 0, 0, radii)).toBe(true);
+  });
+});
+
+describe('Map Health Audit & Exfil Inference', () => {
+  it('computes Gini kill concentration, dead geometry %, and inferred exfil clusters', () => {
+    expect(computeGini([10, 10, 10, 10])).toBeCloseTo(0, 5);
+    expect(computeGini([0, 0, 0, 100])).toBeCloseTo(0.75, 5);
+
+    const mockMatch: MatchData = {
+      id: 'm1',
+      map: 'AmbroseValley',
+      date: '2026-02-10',
+      dur: 300,
+      players: [
+        {
+          uid: 'human-1',
+          bot: false,
+          path: [[0, 0.2, 0.2], [300, 0.8, 0.8]],
+          ev: [],
+        },
+      ],
+    };
+    const exfils = inferExfilZones([mockMatch]);
+    expect(exfils.length).toBe(1);
+    expect(exfils[0].u).toBeCloseTo(0.8, 4);
+
+    const report = computeMapHealthAudit(
+      [],
+      [{ matchId: 'm1', t: 100, u: 0.5, v: 0.5, code: 'BK', isBot: false, isDup: false }],
+      [{ id: 'm1', map: 'AmbroseValley', date: '2026-02-10', dur: 300, humans: 1, bots: 0, kills: 1, deaths: 1, storm: 0, loot: 0 }],
+      [mockMatch]
+    );
+    expect(['A', 'B', 'C', 'D']).toContain(report.grade);
+    expect(report.hottestSector.kills).toBe(1);
+
+    const beats = buildRaidChronicle(
+      {
+        ...mockMatch,
+        players: [
+          {
+            uid: 'hero',
+            bot: false,
+            path: [
+              [0, 0.2, 0.2, 0.01],
+              [90, 0.5, 0.5, 0.05],
+              [220, 0.8, 0.8, 0.02],
+            ],
+            ev: [[75, 0.45, 0.45, 'BK', 0, 0.04]],
+          },
+        ],
+      },
+      { image: 'm.webp', w: 2048, h: 2048, scale: 900, originX: 0, originZ: 0, yMin: 100, yMax: 150 }
+    );
+    expect(beats.length).toBeGreaterThanOrEqual(3);
+    expect(beats[0].id).toBe('drop');
   });
 });

@@ -4,7 +4,9 @@ import { Canvas } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { PostFX } from './PostFX';
 
-const SkyDome: React.FC = () => {
+export type LightingPreset = 'overcast' | 'golden' | 'night';
+
+const SkyDome: React.FC<{ preset: LightingPreset }> = ({ preset }) => {
   const uniforms = useMemo(
     () => ({
       uTopColor: { value: new THREE.Color('#06090e') },
@@ -13,6 +15,22 @@ const SkyDome: React.FC = () => {
     }),
     []
   );
+
+  React.useEffect(() => {
+    if (preset === 'golden') {
+      uniforms.uTopColor.value.set('#0a0c16');
+      uniforms.uHorizonColor.value.set('#2a1a1f');
+      uniforms.uBottomColor.value.set('#080608');
+    } else if (preset === 'night') {
+      uniforms.uTopColor.value.set('#020408');
+      uniforms.uHorizonColor.value.set('#07131a');
+      uniforms.uBottomColor.value.set('#010204');
+    } else {
+      uniforms.uTopColor.value.set('#06090e');
+      uniforms.uHorizonColor.value.set('#131c28');
+      uniforms.uBottomColor.value.set('#05070a');
+    }
+  }, [preset, uniforms]);
 
   return (
     <mesh scale={[-1, 1, 1]}>
@@ -48,6 +66,7 @@ const SkyDome: React.FC = () => {
 };
 
 interface WorldCanvasProps {
+  lightingMode?: LightingPreset;
   children?: React.ReactNode;
   onPointerMissed?: () => void;
 }
@@ -58,9 +77,20 @@ interface WorldCanvasProps {
  * and selective HDR Bloom post-processing.
  */
 export const WorldCanvas: React.FC<WorldCanvasProps> = ({
+  lightingMode = 'overcast',
   children,
   onPointerMissed,
 }) => {
+  const isGolden = lightingMode === 'golden';
+  const isNight = lightingMode === 'night';
+  const sunPos: [number, number, number] = isGolden
+    ? [92, 26, -54]
+    : isNight
+      ? [-40, 80, 45]
+      : [70, 88, 40];
+  const sunColor = isGolden ? '#ffb36b' : isNight ? '#7dd3fc' : '#fff1db';
+  const sunIntensity = isGolden ? 2.85 : isNight ? 0.95 : 2.45;
+  const bgHex = isGolden ? '#120d12' : isNight ? '#03060a' : '#080c12';
   return (
     <div
       style={{
@@ -85,17 +115,23 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         }}
         onPointerMissed={onPointerMissed}
       >
-        <color attach="background" args={['#080c12']} />
-        <fogExp2 attach="fog" args={['#0c121b', 0.0022]} />
-        <SkyDome />
+        <color attach="background" args={[bgHex]} />
+        <fogExp2 attach="fog" args={[bgHex, isNight ? 0.003 : 0.0022]} />
+        <SkyDome preset={lightingMode} />
 
-        {/* Tactical twilight + golden-hour key & cool sky rim lighting */}
-        <hemisphereLight args={['#b8d0eb', '#141820', 0.65]} />
+        {/* Dynamic Atmospheric Lighting */}
+        <hemisphereLight
+          args={[
+            isNight ? '#38bdf8' : isGolden ? '#ffd1a9' : '#b8d0eb',
+            '#141820',
+            isNight ? 0.35 : 0.65,
+          ]}
+        />
         <directionalLight
           castShadow
-          position={[70, 88, 40]}
-          intensity={2.45}
-          color="#fff1db"
+          position={sunPos}
+          intensity={sunIntensity}
+          color={sunColor}
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
           shadow-camera-near={10}

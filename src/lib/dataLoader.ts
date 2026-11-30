@@ -60,6 +60,10 @@ export async function loadReport(): Promise<ValidationReport> {
   });
 }
 
+export function registerCustomMatch(match: MatchData): void {
+  matchCache.set(match.id, match);
+}
+
 export async function loadMatch(matchId: string): Promise<MatchData> {
   const cached = matchCache.get(matchId);
   if (cached) return cached;

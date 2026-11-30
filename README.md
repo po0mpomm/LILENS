@@ -9,7 +9,7 @@
 [![Three.js](https://img.shields.io/badge/Three.js_%2B_R3F-3D_PBR-09090b?style=for-the-badge&logo=threedotjs&logoColor=d1ff00)](https://r3f.docs.pmnd.rs/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-09090b?style=for-the-badge&logo=typescript&logoColor=ededec)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.10+-09090b?style=for-the-badge&logo=python&logoColor=d1ff00)](https://www.python.org/)
-[![Vitest](https://img.shields.io/badge/Tests-14%2F14_Passing-09090b?style=for-the-badge&logo=vitest&logoColor=d1ff00)](#-quick-start)
+[![Vitest](https://img.shields.io/badge/Tests-16%2F16_Passing-09090b?style=for-the-badge&logo=vitest&logoColor=d1ff00)](#-quick-start)
 [![Static Bundle](https://img.shields.io/badge/Static_Bundle-6.64_MB-09090b?style=for-the-badge&logoColor=34d399)](#-quick-start)
 
 <br/>
@@ -49,7 +49,12 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
   * **FLYTHROUGH:** Director camera gliding between key combat &amp; storm moments.
 * **Unified `2D ↔ 3D` Visor HUD (`src/App.tsx`, `src/hud/`):**
   * `3D` opens by default; switching **`2D ↔ 3D`** (`2` / `3` keys) smoothly cross-fades between the 3D World and the full 2D `CanvasView` (Cluster Hotspots, 2D Gaussian KDE, Zone Box, PiP minimap) underneath the **exact same persistent Visor HUD**.
-  * Includes **Dead Zones (`0`-traffic Coverage)**, **Animated 3D Storm Barrier**, **`ZONE` Bounding Volume** (`Loot : Kill Ratio`), **`LASER LOS` 3D Sightline Ruler**, **`SNAP`** PNG export, **`SHARE`** deep-link copy, and toggleable **`DEV`** telemetry HUD.
+* **3D Level-Design Simulation &amp; Audit Engines (`SIGHTLINE` · `STORM SIM` · `SWARM FLOW` · `AUDIT`):**
+  * **360° BVH Sniper Sightline Lab (`src/scene/SightlineIsovist3D.tsx`):** Fires 120 BVH rays at eye height from any clicked terrain point to paint live 3D exposure polygons, `Exposure %`, `Avg/Max Shot Range`, and historical kills/deaths inside Line-of-Sight.
+  * **Interactive `STORM SIM` Sandbox:** Click anywhere on the 3D arena to relocate the safe-zone cylinder &amp; tune radius (`100u–450u`) with live **Storm Lives Saved (`%` mortality reduction)**.
+  * **40-Match `SWARM FLOW` Time-Lapse (`src/scene/SwarmFlow3D.tsx`):** Animates 40 matches simultaneously (`00:00 → 13:40`) as luminous human/bot streams flooding across the 3D terrain.
+  * **Automated Map Health Scorecard + Client-Side `.nakama-0` Dropzone (`AUDIT`):** Computes **Grade (`A–D`)**, **Kill Choke Gini**, **Dead Geometry `0`-Traffic %**, **Human↔Bot Correlation `r`**, **3D Exfil Beacons**, and parses dropped raw `.nakama-0` Parquet files in-browser via **`hyparquet`**.
+  * **Creative Storytelling &amp; Comparison Lenses:** **3D Split-Screen Wipe Lens (`0-3M / 3M+` · `HUM / BOT`)**, **Terrain Elevation Cross-Section SVG** on `LASER LOS`, clickable **Raid Chronicle** beats, **`OVERCAST | GOLDEN | NIGHT OPS`** lighting, **`Ctrl+K` Command Palette**, **`SNAP`** PNG export, and **`SHARE`** deep-link copy.
 
 ---
 

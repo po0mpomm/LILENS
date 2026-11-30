@@ -8,7 +8,7 @@ export type ProjectionMode = '2d' | 'iso';
 
 export type CameraMode3D = 'orbit' | 'pov' | 'flythrough';
 
-export type CanvasTool = 'pan' | 'zone' | 'ruler';
+export type CanvasTool = 'pan' | 'zone' | 'ruler' | 'sightline' | 'storm';
 
 export type RightTab = 'layers' | 'metrics' | 'match';
 

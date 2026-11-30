@@ -27,6 +27,10 @@ interface TerrainMeshProps {
   mapInfo: MapInfo;
   terrain: TerrainData | null;
   heatmapTexture: THREE.Texture | null;
+  heatmapTextureB?: THREE.Texture | null;
+  splitEnabled?: boolean;
+  splitU?: number;
+  nightMode?: boolean;
   heatmapOpacity: number;
   mapDim: number;
   showContours: boolean;
@@ -42,6 +46,10 @@ export const TerrainMesh: React.FC<TerrainMeshProps> = ({
   mapInfo,
   terrain,
   heatmapTexture,
+  heatmapTextureB = null,
+  splitEnabled = false,
+  splitU = 0.5,
+  nightMode = false,
   heatmapOpacity,
   mapDim,
   showContours,
@@ -88,7 +96,11 @@ export const TerrainMesh: React.FC<TerrainMeshProps> = ({
     () => ({
       uMinimapTex: { value: minimapTex },
       uHeatmapTex: { value: emptyTex },
+      uHeatmapTexB: { value: emptyTex },
       uHeatmapOpacity: { value: 0 },
+      uSplitEnabled: { value: 0 },
+      uSplitU: { value: 0.5 },
+      uNightMode: { value: 0 },
       uMapDim: { value: 0.12 },
       uShowContours: { value: 1 },
       uShowGrid: { value: 0 },
@@ -107,6 +119,10 @@ export const TerrainMesh: React.FC<TerrainMeshProps> = ({
   useEffect(() => {
     uniforms.uMinimapTex.value = minimapTex;
     uniforms.uHeatmapTex.value = heatmapTexture ?? emptyTex;
+    uniforms.uHeatmapTexB.value = heatmapTextureB ?? emptyTex;
+    uniforms.uSplitEnabled.value = splitEnabled ? 1 : 0;
+    uniforms.uSplitU.value = splitU;
+    uniforms.uNightMode.value = nightMode ? 1 : 0;
     uniforms.uHeatmapOpacity.value = heatmapOpacity;
     uniforms.uMapDim.value = mapDim;
     uniforms.uShowContours.value = showContours ? 1 : 0;
@@ -116,6 +132,10 @@ export const TerrainMesh: React.FC<TerrainMeshProps> = ({
     uniforms,
     minimapTex,
     heatmapTexture,
+    heatmapTextureB,
+    splitEnabled,
+    splitU,
+    nightMode,
     emptyTex,
     heatmapOpacity,
     mapDim,

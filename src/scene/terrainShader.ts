@@ -4,7 +4,11 @@ import CustomShaderMaterial from 'three-custom-shader-material/vanilla';
 export interface TerrainShaderUniforms {
   uMinimapTex: { value: THREE.Texture | null };
   uHeatmapTex: { value: THREE.Texture | null };
+  uHeatmapTexB: { value: THREE.Texture | null };
   uHeatmapOpacity: { value: number };
+  uSplitEnabled: { value: number };
+  uSplitU: { value: number };
+  uNightMode: { value: number };
   uMapDim: { value: number };
   uShowContours: { value: number };
   uShowGrid: { value: number };
@@ -39,7 +43,11 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uMinimapTex;
   uniform sampler2D uHeatmapTex;
+  uniform sampler2D uHeatmapTexB;
   uniform float uHeatmapOpacity;
+  uniform float uSplitEnabled;
+  uniform float uSplitU;
+  uniform float uNightMode;
   uniform float uMapDim;
   uniform float uShowContours;
   uniform float uShowGrid;
@@ -81,6 +89,10 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // Clean void matte black outside playable map border (prevents grey slab reflection)
     baseCol = mix(baseCol, vec3(0.008, 0.01, 0.015), isVoid);
+    if (uNightMode > 0.5) {
+      float nLum = dot(baseCol, vec3(0.299, 0.587, 0.114));
+      baseCol = mix(baseCol * 0.42, vec3(nLum * 0.28, nLum * 0.52, nLum * 0.48), 0.65);
+    }
 
     // Topographic contour lines (anti-aliased via fwidth) — skip water & void
     if (uShowContours > 0.5) {
@@ -101,8 +113,10 @@ const FRAGMENT_SHADER = /* glsl */ `
       baseCol = mix(baseCol, vec3(0.88, 0.91, 0.94), gLine * 0.16);
     }
 
-    // Ground-projected KDE heatmap or Ignored-Ground Coverage highlight
-    vec4 heat = texture2D(uHeatmapTex, vTerrainUv);
+    // Ground-projected KDE heatmap, Split-Screen Comparison Lens, or Coverage
+    vec4 heatA = texture2D(uHeatmapTex, vTerrainUv);
+    vec4 heatB = texture2D(uHeatmapTexB, vTerrainUv);
+    vec4 heat = uSplitEnabled > 0.5 && vTerrainUv.x >= uSplitU ? heatB : heatA;
     vec3 emissiveAdd = vec3(0.0);
 
     if (uCoverageMode > 0.5) {
@@ -113,6 +127,13 @@ const FRAGMENT_SHADER = /* glsl */ `
       float a = clamp(heat.a * uHeatmapOpacity, 0.0, 0.78);
       baseCol = mix(baseCol, heat.rgb, a * 0.72);
       emissiveAdd = heat.rgb * a * 0.35;
+    }
+
+    // Glowing Acid Volt Split-Lens laser seam across the 3D terrain
+    if (uSplitEnabled > 0.5) {
+      float seam = 1.0 - smoothstep(0.0, 0.0038, abs(vTerrainUv.x - uSplitU));
+      baseCol = mix(baseCol, vec3(0.82, 1.0, 0.0), seam);
+      emissiveAdd += vec3(0.82, 1.0, 0.0) * seam * 1.4;
     }
 
     csm_DiffuseColor = vec4(baseCol, 1.0);

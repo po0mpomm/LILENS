@@ -24,6 +24,7 @@ interface EventBeacons3DProps {
   maxBeacons?: number;
   showKillArcs?: boolean;
   showEventLabels?: boolean;
+  interactive?: boolean;
   onHoverEvent?: (ev: Event3DItem | null) => void;
   onClickEvent?: (ev: Event3DItem) => void;
 }
@@ -52,6 +53,7 @@ export const EventBeacons3D: React.FC<EventBeacons3DProps> = ({
   maxBeacons = MAX_INSTANCES,
   showKillArcs = true,
   showEventLabels = false,
+  interactive = true,
   onHoverEvent,
   onClickEvent,
 }) => {
@@ -170,7 +172,9 @@ export const EventBeacons3D: React.FC<EventBeacons3DProps> = ({
           ref={meshRef}
           args={[undefined, undefined, MAX_INSTANCES]}
           frustumCulled={false}
+          raycast={interactive ? THREE.InstancedMesh.prototype.raycast : () => null}
           onPointerMove={(e: ThreeEvent<PointerEvent>) => {
+            if (!interactive) return;
             e.stopPropagation();
             const id = e.instanceId;
             document.body.style.cursor = id !== undefined ? 'pointer' : 'auto';
@@ -178,11 +182,13 @@ export const EventBeacons3D: React.FC<EventBeacons3DProps> = ({
             onHoverEvent?.(id !== undefined && id < sliced.length ? sliced[id] : null);
           }}
           onPointerOut={() => {
+            if (!interactive) return;
             document.body.style.cursor = 'auto';
             setHoveredIdx(null);
             onHoverEvent?.(null);
           }}
           onClick={(e: ThreeEvent<MouseEvent>) => {
+            if (!interactive) return;
             e.stopPropagation();
             const id = e.instanceId;
             if (id !== undefined && id < sliced.length) {

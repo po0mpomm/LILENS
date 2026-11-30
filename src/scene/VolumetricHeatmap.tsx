@@ -22,6 +22,7 @@ interface VolumetricHeatmapProps {
   terrain: TerrainData | null;
   opacity: number;
   visible: boolean;
+  interactive?: boolean;
   verticalExag?: number;
   onHoverPillar?: (info: PillarHoverInfo | null) => void;
   onClickPillar?: (info: PillarHoverInfo) => void;
@@ -78,6 +79,7 @@ export const VolumetricHeatmap: React.FC<VolumetricHeatmapProps> = ({
   terrain,
   opacity,
   visible,
+  interactive = true,
   verticalExag = 1.6,
   onHoverPillar,
   onClickPillar,
@@ -216,7 +218,9 @@ export const VolumetricHeatmap: React.FC<VolumetricHeatmapProps> = ({
       ref={meshRef}
       args={[geometry, material, MAX_PILLARS]}
       frustumCulled={false}
+      raycast={interactive ? THREE.InstancedMesh.prototype.raycast : () => null}
       onPointerMove={(e: ThreeEvent<PointerEvent>) => {
+        if (!interactive) return;
         e.stopPropagation();
         const id = e.instanceId;
         document.body.style.cursor = id !== undefined ? 'pointer' : 'auto';
@@ -224,11 +228,13 @@ export const VolumetricHeatmap: React.FC<VolumetricHeatmapProps> = ({
         onHoverPillar?.(toInfo(id));
       }}
       onPointerOut={() => {
+        if (!interactive) return;
         document.body.style.cursor = 'auto';
         setHoveredIdx(null);
         onHoverPillar?.(null);
       }}
       onClick={(e: ThreeEvent<MouseEvent>) => {
+        if (!interactive) return;
         e.stopPropagation();
         const info = toInfo(e.instanceId);
         if (info) onClickPillar?.(info);

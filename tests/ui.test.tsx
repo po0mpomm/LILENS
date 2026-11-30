@@ -10,6 +10,10 @@ import { TacticalTopBar } from '../src/hud/TacticalTopBar';
 import { RaidTimelineHUD } from '../src/hud/RaidTimelineHUD';
 import { InspectorDrawer } from '../src/hud/VisorDrawer';
 import { DevTelemetryHUD } from '../src/hud/DevTelemetryHUD';
+import { CommandPalette } from '../src/hud/CommandPalette';
+import { ArenaHighlightsHUD } from '../src/hud/ArenaHighlightsHUD';
+import { AuditModal } from '../src/hud/AuditModal';
+import { ElevationProfileSVG } from '../src/hud/ElevationProfileSVG';
 import { AggregateEvent, IndexData, MatchData, MatchMeta } from '../src/types';
 
 const MOCK_INDEX: IndexData = {
@@ -237,5 +241,71 @@ describe('3D Diegetic Visor HUD Integration', () => {
       />
     );
     expect(devHtml).toContain('DEV TELEMETRY // BVH + R3F');
+
+    const cmdkHtml = renderToStaticMarkup(
+      <CommandPalette
+        open={true}
+        maps={['AmbroseValley', 'Lockdown']}
+        matches={MOCK_INDEX.matches}
+        onClose={() => {}}
+        onSelectMap={() => {}}
+        onApplyPreset={() => {}}
+        onToggleCoverage={() => {}}
+        onSetDimension={() => {}}
+        onFlyFinding={() => {}}
+        onSelectMatch={() => {}}
+      />
+    );
+    expect(cmdkHtml).toContain('Lockdown NE Storm Trap');
+    expect(cmdkHtml).toContain('Replay match-00');
+
+    const dossierHtml = renderToStaticMarkup(
+      <ArenaHighlightsHUD
+        activeMap="Lockdown"
+        mapInfo={MOCK_INDEX.maps.AmbroseValley}
+        visible={true}
+        onDismiss={() => {}}
+        onFlyToFinding={() => {}}
+      />
+    );
+    expect(dossierHtml).toContain('NE Docks Storm Trap');
+    expect(dossierHtml).toContain('FLY TO FINDING');
+
+    const auditHtml = renderToStaticMarkup(
+      <AuditModal
+        open={true}
+        activeMap="Lockdown"
+        report={{
+          grade: 'B',
+          giniKill: 0.62,
+          deadArtPct: 28.4,
+          humanBotCorr: 0.54,
+          stormSharePct: 9.94,
+          hottestSector: { label: 'D4', u: 0.44, v: 0.56, kills: 42 },
+          deadestSector: { label: 'A1', u: 0.06, v: 0.94, traffic: 0 },
+          exfils: [{ u: 0.7, v: 0.3, count: 4 }],
+        }}
+        showExfils={false}
+        onClose={() => {}}
+        onFlyToSector={() => {}}
+        onToggleExfils={() => {}}
+        onDropFile={async () => {}}
+      />
+    );
+    expect(auditHtml).toContain('LEVEL DESIGN AUDIT');
+    expect(auditHtml).toContain('DROP RAW .nakama-0 PARQUET');
+
+    const elevHtml = renderToStaticMarkup(
+      <ElevationProfileSVG
+        clearLOS={false}
+        profile={[
+          { f: 0, terrainRawY: 110, rayRawY: 112 },
+          { f: 0.5, terrainRawY: 125, rayRawY: 114 },
+          { f: 1, terrainRawY: 115, rayRawY: 117 },
+        ]}
+      />
+    );
+    expect(elevHtml).toContain('<polyline');
+    expect(elevHtml).toContain('#ff3b5c');
   });
 });

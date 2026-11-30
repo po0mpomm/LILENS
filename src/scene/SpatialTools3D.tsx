@@ -13,18 +13,27 @@ export interface Ruler3DPoint {
   rawY: number;
 }
 
+export interface ElevationSample {
+  f: number;
+  terrainRawY: number;
+  rayRawY: number;
+}
+
 export interface Ruler3DStats {
   horizDist: number;
   deltaY: number;
   slopeDist: number;
   clearLOS: boolean;
+  profile: ElevationSample[];
 }
 
 export function computeRuler3DStats(
   a: Ruler3DPoint,
   b: Ruler3DPoint,
   mapInfo: MapInfo,
-  terrainMesh: THREE.Mesh | null
+  terrainMesh: THREE.Mesh | null,
+  terrain: TerrainData | null = null,
+  verticalExag = 1.6
 ): Ruler3DStats {
   const dx = (b.u - a.u) * mapInfo.scale;
   const dz = (b.v - a.v) * mapInfo.scale;
@@ -45,7 +54,22 @@ export function computeRuler3DStats(
       clearLOS = hits.length === 0;
     }
   }
-  return { horizDist, deltaY: dy, slopeDist, clearLOS };
+
+  // Sample 40-point terrain elevation cross-section between A and B
+  const yMin = mapInfo.yMin ?? 0;
+  const profile: ElevationSample[] = [];
+  const samples = 40;
+  for (let i = 0; i <= samples; i++) {
+    const f = i / samples;
+    const su = a.u + (b.u - a.u) * f;
+    const sv = a.v + (b.v - a.v) * f;
+    const wy = sampleTerrainHeight(terrain, su, sv, verticalExag);
+    const terrainRawY = yMin + (wy / (100 * verticalExag)) * mapInfo.scale;
+    const rayRawY = a.rawY + dy * f + (1.1 / (100 * verticalExag)) * mapInfo.scale;
+    profile.push({ f, terrainRawY, rayRawY });
+  }
+
+  return { horizDist, deltaY: dy, slopeDist, clearLOS, profile };
 }
 
 interface SpatialTools3DProps {
@@ -86,8 +110,15 @@ export const SpatialTools3D: React.FC<SpatialTools3DProps> = ({
 
   const rulerStats = useMemo(() => {
     if (rulerPoints.length !== 2) return null;
-    return computeRuler3DStats(rulerPoints[0], rulerPoints[1], mapInfo, terrainMesh);
-  }, [rulerPoints, mapInfo, terrainMesh]);
+    return computeRuler3DStats(
+      rulerPoints[0],
+      rulerPoints[1],
+      mapInfo,
+      terrainMesh,
+      terrain,
+      verticalExag
+    );
+  }, [rulerPoints, mapInfo, terrainMesh, terrain, verticalExag]);
 
   return (
     <group>

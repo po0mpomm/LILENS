@@ -1,6 +1,8 @@
 import React from 'react';
 import { VirtualList } from '../dsa/VirtualList';
 import { Ruler3DStats } from '../scene/SpatialTools3D';
+import { LightingPreset } from '../scene/WorldCanvas';
+import { ElevationProfileSVG } from './ElevationProfileSVG';
 import {
   DayInfo,
   HeatmapLayer,
@@ -180,6 +182,8 @@ interface InspectorDrawerProps {
   showGrid: boolean;
   showKillArcs: boolean;
   verticalExag: number;
+  lightingMode?: LightingPreset;
+  splitMode?: 'off' | 'phase' | 'actors';
   zoneRect: ZoneRect | null;
   zoneStats: {
     matches: number;
@@ -200,6 +204,8 @@ interface InspectorDrawerProps {
   onToggleGrid: () => void;
   onToggleKillArcs: () => void;
   onSetVerticalExag: (v: number) => void;
+  onSetLightingMode?: (m: LightingPreset) => void;
+  onSetSplitMode?: (m: 'off' | 'phase' | 'actors') => void;
   onClearZone: () => void;
   onInspectMatch: (id: string) => void;
   onClearRuler: () => void;
@@ -216,6 +222,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   showGrid,
   showKillArcs,
   verticalExag,
+  lightingMode = 'overcast',
+  splitMode = 'off',
   zoneRect,
   zoneStats,
   rulerStats,
@@ -229,6 +237,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onToggleGrid,
   onToggleKillArcs,
   onSetVerticalExag,
+  onSetLightingMode,
+  onSetSplitMode,
   onClearZone,
   onInspectMatch,
   onClearRuler,
@@ -339,6 +349,60 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               style={{ accentColor: '#d1ff00' }}
             />
           </label>
+
+          {onSetLightingMode && (
+            <div style={{ marginTop: 6 }}>
+              <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>
+                ATMOSPHERE &amp; VISION
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+                {(
+                  [
+                    ['overcast', 'OVERCAST'],
+                    ['golden', 'GOLDEN'],
+                    ['night', 'NIGHT OPS'],
+                  ] as [LightingPreset, string][]
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`visor-btn ${lightingMode === id ? 'active-cyan' : ''}`}
+                    style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+                    onClick={() => onSetLightingMode(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {onSetSplitMode && (
+            <div style={{ marginTop: 6 }}>
+              <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>
+                3D SPLIT-SCREEN WIPE LENS
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+                {(
+                  [
+                    ['off', 'OFF'],
+                    ['phase', '0-3M / 3M+'],
+                    ['actors', 'HUM / BOT'],
+                  ] as ['off' | 'phase' | 'actors', string][]
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`visor-btn ${splitMode === id ? 'active' : ''}`}
+                    style={{ border: '1px solid rgba(255,255,255,0.08)' }}
+                    onClick={() => onSetSplitMode(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {zoneRect && zoneStats && (
@@ -408,9 +472,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {rulerStats.deltaY.toFixed(1)}u
             </div>
             <div>3D SLOPE: {rulerStats.slopeDist.toFixed(1)}u</div>
-            <div style={{ color: rulerStats.clearLOS ? '#2dd4bf' : '#ff3b5c', fontWeight: 700 }}>
+            <div style={{ color: rulerStats.clearLOS ? '#2dd4bf' : '#ff3b5c', fontWeight: 700, marginBottom: 6 }}>
               BVH LOS: {rulerStats.clearLOS ? 'CLEAR SIGHTLINE' : 'TERRAIN BLOCKED'}
             </div>
+            <ElevationProfileSVG profile={rulerStats.profile} clearLOS={rulerStats.clearLOS} />
           </div>
         )}
 

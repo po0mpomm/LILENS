@@ -24,8 +24,11 @@ interface TacticalTopBarProps {
   onToggleMatches: () => void;
   onToggleLayers: () => void;
   onToggleDevHud: () => void;
+  onOpenAudit?: () => void;
+  auditOpen?: boolean;
   onSnapshot?: () => void;
   onShareLink?: () => void;
+  onOpenCmdK?: () => void;
   copiedLink?: boolean;
 }
 
@@ -57,8 +60,11 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
   onToggleMatches,
   onToggleLayers,
   onToggleDevHud,
+  onOpenAudit,
+  auditOpen,
   onSnapshot,
   onShareLink,
+  onOpenCmdK,
   copiedLink,
 }) => {
   const is3d = dimension === '3d';
@@ -200,6 +206,26 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
           >
             {is3d ? 'LASER LOS' : 'RULER'}
           </button>
+          {is3d && (
+            <>
+              <button
+                type="button"
+                className={`visor-btn ${activeTool === 'sightline' ? 'active' : ''}`}
+                onClick={() => onSetTool('sightline')}
+                title="360° BVH Sniper Sightline & Cover Isovist Lab"
+              >
+                SIGHTLINE
+              </button>
+              <button
+                type="button"
+                className={`visor-btn ${activeTool === 'storm' ? 'active' : ''}`}
+                onClick={() => onSetTool('storm')}
+                title="What-If Storm Circle Simulator (Click terrain to move safe zone)"
+              >
+                STORM SIM
+              </button>
+            </>
+          )}
         </div>
 
         <div className="visor-pill-group">
@@ -217,6 +243,16 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
           >
             INSPECTOR
           </button>
+          {onOpenAudit && (
+            <button
+              type="button"
+              className={`visor-btn ${auditOpen ? 'active-cyan' : ''}`}
+              onClick={onOpenAudit}
+              title="Automated Map Health Scorecard & .nakama-0 Parquet Dropzone"
+            >
+              AUDIT
+            </button>
+          )}
           <button
             type="button"
             className={`visor-btn ${devHudOpen ? 'active-cyan' : ''}`}
@@ -227,6 +263,17 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
         </div>
 
         <div className="visor-pill-group">
+          {onOpenCmdK && (
+            <button
+              type="button"
+              className="visor-btn"
+              onClick={onOpenCmdK}
+              title="Open Tactical Command Palette (Ctrl+K)"
+              style={{ color: '#d1ff00' }}
+            >
+              CMD+K
+            </button>
+          )}
           {onSnapshot && (
             <button type="button" className="visor-btn" onClick={onSnapshot} title="Export PNG Snapshot">
               SNAP
