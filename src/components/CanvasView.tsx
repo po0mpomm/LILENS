@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClusteredGroup, clusterVisibleEvents } from '../dsa/ClusterIndex';
 import { PackedHilbertRTree } from '../dsa/SpatialIndex';
 import {
@@ -15,8 +15,15 @@ import {
   screenToUv,
   uvToScreen,
   uvToWorld,
-  uvWorldDistance,
 } from '../lib/mapping';
+import {
+  chooseNiceScaleUnits,
+  drawPipMinimap,
+  drawRulerOverlay,
+  drawZoneOverlay,
+  fmtTime,
+} from './canvas/draw2DOverlays';
+import { useCanvasPanZoom } from './canvas/useCanvasPanZoom';
 import { EVENT_LABELS, eventCategory } from '../lib/theme';
 import { MarkerSpatialIndex } from '../render/hitTest';
 import { renderDots } from '../render/renderDots';
@@ -37,30 +44,6 @@ import {
 } from '../types';
 
 const SECTOR_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-
-function fmtTime(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function chooseNiceScaleUnits(pxPerUnit: number): { units: number; px: number } {
-  const candidates = [5, 10, 25, 50, 100, 200, 250, 500];
-  const targetPx = 84;
-  let best = candidates[0];
-  let bestDiff = Infinity;
-  for (const u of candidates) {
-    const px = u * pxPerUnit;
-    if (px >= 34 && px <= 140) {
-      const diff = Math.abs(px - targetPx);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        best = u;
-      }
-    }
-  }
-  return { units: best, px: Math.max(24, Math.round(best * pxPerUnit)) };
-}
 
 interface HoverInfo {
   kind: 'single' | 'cluster' | 'player';
@@ -101,7 +84,6 @@ export function CanvasView({
   const matchSpatialRef = useRef(new MarkerSpatialIndex());
   const clustersRef = useRef<ClusteredGroup[]>([]);
   const playerDotsRef = useRef<HitPlayer[]>([]);
-  const flyRafRef = useRef<number | null>(null);
   const visibleCountRef = useRef<number>(0);
 
   const [size, setSize] = useState({ w: 1280, h: 760 });
@@ -185,50 +167,16 @@ export function CanvasView({
     });
   }, [size.w, size.h, mapInfo?.w, mapInfo?.h, state.leftOpen, state.rightOpen]);
 
-  const viewRef = useRef(state.view);
-  viewRef.current = state.view;
-
-  const flyTo = useCallback(
-    (targetZoom: number, targetPanX: number, targetPanY: number) => {
-      if (flyRafRef.current !== null) cancelAnimationFrame(flyRafRef.current);
-      const start = { ...viewRef.current };
-      const t0 = performance.now();
-      const duration = 220;
-
-      const step = (now: number) => {
-        const p = Math.min(1, (now - t0) / duration);
-        const eased = 1 - Math.pow(1 - p, 3);
-        dispatch({
-          type: 'SET_VIEW',
-          view: {
-            zoom: Number((start.zoom + (targetZoom - start.zoom) * eased).toFixed(3)),
-            panX: start.panX + (targetPanX - start.panX) * eased,
-            panY: start.panY + (targetPanY - start.panY) * eased,
-          },
-        });
-        if (p < 1) {
-          flyRafRef.current = requestAnimationFrame(step);
-        } else {
-          flyRafRef.current = null;
-        }
-      };
-      flyRafRef.current = requestAnimationFrame(step);
-    },
-    [dispatch]
-  );
-
-  const pipRect = useMemo(() => {
-    if (!mapInfo || state.view.zoom <= 1.35) return null;
-    const w = 104;
-    const h = Math.round(w * (mapInfo.h / mapInfo.w));
-    const rightOffset = state.rightOpen ? (size.w <= 1220 ? 280 : 306) : 16;
-    return {
-      x: Math.max(16, size.w - rightOffset - w - 44),
-      y: Math.max(60, size.h - h - 64),
-      w,
-      h,
-    };
-  }, [mapInfo, state.view.zoom, state.rightOpen, size.w, size.h]);
+  const { flyTo, pipRect, jumpCameraToPipPoint, isInsidePip, zoomStep } = useCanvasPanZoom({
+    fgCanvasRef,
+    mapInfo,
+    fit,
+    size,
+    view: state.view,
+    projection: state.projection,
+    rightOpen: state.rightOpen,
+    dispatch,
+  });
 
   const aggTree = useMemo(() => {
     const coords = new Float32Array(aggEvents.length * 2);
@@ -514,124 +462,15 @@ export function CanvasView({
 
     const activeZone = zoneDrag ?? state.zoneRect;
     if (activeZone) {
-      const p00 = uvToScreen(activeZone.u0, activeZone.v0, fit, zoom, panX, panY, state.projection);
-      const p10 = uvToScreen(activeZone.u1, activeZone.v0, fit, zoom, panX, panY, state.projection);
-      const p11 = uvToScreen(activeZone.u1, activeZone.v1, fit, zoom, panX, panY, state.projection);
-      const p01 = uvToScreen(activeZone.u0, activeZone.v1, fit, zoom, panX, panY, state.projection);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(p00.sx, p00.sy);
-      ctx.lineTo(p10.sx, p10.sy);
-      ctx.lineTo(p11.sx, p11.sy);
-      ctx.lineTo(p01.sx, p01.sy);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(210, 255, 0, 0.085)';
-      ctx.fill();
-
-      ctx.strokeStyle = '#D2FF00';
-      ctx.lineWidth = 1.75;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      for (const pt of [p00, p10, p11, p01]) {
-        ctx.fillStyle = '#D2FF00';
-        ctx.fillRect(pt.sx - 3, pt.sy - 3, 6, 6);
-      }
-
-      const tag = 'ZONE';
-      ctx.font = '700 9px "JetBrains Mono", monospace';
-      const tw = ctx.measureText(tag).width;
-      ctx.fillStyle = '#D2FF00';
-      ctx.beginPath();
-      ctx.roundRect(p01.sx, p01.sy - 18, tw + 10, 15, 4);
-      ctx.fill();
-      ctx.fillStyle = '#070a03';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tag, p01.sx + 5, p01.sy - 10.5);
-      ctx.restore();
+      drawZoneOverlay(ctx, activeZone, fit, zoom, panX, panY, state.projection);
     }
 
     if (state.activeTool === 'ruler' && rulerStart && rulerEnd && mapInfo) {
-      const p1 = uvToScreen(rulerStart.u, rulerStart.v, fit, zoom, panX, panY, state.projection);
-      const p2 = uvToScreen(rulerEnd.u, rulerEnd.v, fit, zoom, panX, panY, state.projection);
-      const dist = uvWorldDistance(
-        rulerStart.u,
-        rulerStart.v,
-        rulerEnd.u,
-        rulerEnd.v,
-        mapInfo.scale
-      );
-
-      ctx.save();
-      ctx.strokeStyle = '#D2FF00';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(p1.sx, p1.sy);
-      ctx.lineTo(p2.sx, p2.sy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      for (const pt of [p1, p2]) {
-        ctx.fillStyle = '#D2FF00';
-        ctx.beginPath();
-        ctx.arc(pt.sx, pt.sy, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#05070d';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
-
-      const mx = (p1.sx + p2.sx) / 2;
-      const my = (p1.sy + p2.sy) / 2 - 14;
-      const label = `${dist.toFixed(1)} units`;
-      ctx.font = '700 11px "JetBrains Mono", monospace';
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(5, 7, 13, 0.92)';
-      ctx.beginPath();
-      ctx.roundRect(mx - tw / 2 - 8, my - 10, tw + 16, 20, 5);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(210, 255, 0, 0.7)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = '#D2FF00';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, mx, my);
-      ctx.restore();
+      drawRulerOverlay(ctx, rulerStart, rulerEnd, mapInfo.scale, fit, zoom, panX, panY, state.projection);
     }
 
     if (pipRect && mapInfo) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(5, 7, 13, 0.9)';
-      ctx.strokeStyle = 'rgba(210, 255, 0, 0.52)';
-      ctx.lineWidth = 1;
-      ctx.fillRect(pipRect.x - 2, pipRect.y - 2, pipRect.w + 4, pipRect.h + 4);
-      ctx.strokeRect(pipRect.x - 2, pipRect.y - 2, pipRect.w + 4, pipRect.h + 4);
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(mapImg, pipRect.x, pipRect.y, pipRect.w, pipRect.h);
-      ctx.globalAlpha = 1;
-
-      const c1 = screenToUv(0, 0, fit, zoom, panX, panY, state.projection);
-      const c2 = screenToUv(size.w, 0, fit, zoom, panX, panY, state.projection);
-      const c3 = screenToUv(0, size.h, fit, zoom, panX, panY, state.projection);
-      const c4 = screenToUv(size.w, size.h, fit, zoom, panX, panY, state.projection);
-      const u0 = Math.max(0, Math.min(c1.u, c2.u, c3.u, c4.u));
-      const u1 = Math.min(1, Math.max(c1.u, c2.u, c3.u, c4.u));
-      const v0 = Math.max(0, Math.min(c1.v, c2.v, c3.v, c4.v));
-      const v1 = Math.min(1, Math.max(c1.v, c2.v, c3.v, c4.v));
-      const topFrac = 1 - v1;
-      const botFrac = 1 - v0;
-      const rx = pipRect.x + u0 * pipRect.w;
-      const ry = pipRect.y + topFrac * pipRect.h;
-      const rw = Math.max(6, (u1 - u0) * pipRect.w);
-      const rh = Math.max(6, (botFrac - topFrac) * pipRect.h);
-      ctx.strokeStyle = '#D2FF00';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(rx, ry, rw, rh);
-      ctx.restore();
+      drawPipMinimap(ctx, mapImg, pipRect, fit, zoom, panX, panY, size.w, size.h, state.projection);
     }
   }, [
     fgCanvasRef,
@@ -665,52 +504,6 @@ export function CanvasView({
     aggTree,
     activeMatch,
   ]);
-
-  useEffect(() => {
-    const canvas = fgCanvasRef.current;
-    if (!canvas) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      if (flyRafRef.current !== null) {
-        cancelAnimationFrame(flyRafRef.current);
-        flyRafRef.current = null;
-      }
-      const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-
-      const oldZoom = state.view.zoom;
-      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-      const newZoom = Math.max(1.0, Math.min(8.0, Number((oldZoom * factor).toFixed(3))));
-      if (newZoom === oldZoom) return;
-
-      const rawPanX = mx - fit.baseX - ((mx - fit.baseX - state.view.panX) / oldZoom) * newZoom;
-      const rawPanY = my - fit.baseY - ((my - fit.baseY - state.view.panY) / oldZoom) * newZoom;
-      const clamped = clampPan(rawPanX, rawPanY, newZoom, fit, size.w, size.h);
-      dispatch({ type: 'SET_VIEW', view: { zoom: newZoom, panX: clamped.panX, panY: clamped.panY } });
-    };
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    return () => canvas.removeEventListener('wheel', onWheel);
-  }, [fgCanvasRef, state.view, fit, size.w, size.h, dispatch]);
-
-  const jumpCameraToPipPoint = (mx: number, my: number) => {
-    if (!pipRect) return;
-    const u = Math.max(0, Math.min(1, (mx - pipRect.x) / pipRect.w));
-    const v = Math.max(0, Math.min(1, 1 - (my - pipRect.y) / pipRect.h));
-    const zoom = state.view.zoom;
-    const atZeroPan = uvToScreen(u, v, fit, zoom, 0, 0, state.projection);
-    const rawPanX = size.w / 2 - atZeroPan.sx;
-    const rawPanY = size.h / 2 - atZeroPan.sy;
-    const clamped = clampPan(rawPanX, rawPanY, zoom, fit, size.w, size.h);
-    dispatch({ type: 'SET_VIEW', view: { panX: clamped.panX, panY: clamped.panY } });
-  };
-
-  const isInsidePip = (mx: number, my: number) =>
-    pipRect !== null &&
-    mx >= pipRect.x &&
-    mx <= pipRect.x + pipRect.w &&
-    my >= pipRect.y &&
-    my <= pipRect.y + pipRect.h;
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
@@ -922,20 +715,6 @@ export function CanvasView({
       setHovered(null);
       dispatch({ type: 'SELECT_MATCH', matchId: m.matchId, t: m.t });
     }
-  };
-
-  const zoomStep = (dir: 1 | -1) => {
-    const oldZoom = state.view.zoom;
-    const newZoom = Math.max(
-      1.0,
-      Math.min(8.0, Number((dir > 0 ? oldZoom * 1.4 : oldZoom / 1.4).toFixed(2)))
-    );
-    const cx = size.w / 2;
-    const cy = size.h / 2;
-    const rawPanX = cx - fit.baseX - ((cx - fit.baseX - state.view.panX) / oldZoom) * newZoom;
-    const rawPanY = cy - fit.baseY - ((cy - fit.baseY - state.view.panY) / oldZoom) * newZoom;
-    const clamped = clampPan(rawPanX, rawPanY, newZoom, fit, size.w, size.h);
-    flyTo(newZoom, clamped.panX, clamped.panY);
   };
 
   const worldCoord = cursorUv && mapInfo ? uvToWorld(cursorUv.u, cursorUv.v, mapInfo) : null;
