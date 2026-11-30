@@ -278,12 +278,15 @@ export function useTelemetryStore(
     const actorA = opts.splitMode === 'actors' ? 'human' : state.heatmapOpts.actorSplit;
     const rangeA: [number, number] =
       opts.splitMode === 'phase' ? [0, 180] : state.exploreTimeRange;
+    // Timed buckets & actor splits exist on the traffic layer, so phase/actors force traffic
     const layerA =
       opts.splitMode === 'risk'
         ? 'kill'
-        : opts.splitMode !== 'off' && state.heatmap === 'off'
+        : opts.splitMode === 'phase' || opts.splitMode === 'actors'
           ? 'traffic'
-          : state.heatmap;
+          : opts.splitMode !== 'off' && state.heatmap === 'off'
+            ? 'traffic'
+            : state.heatmap;
     const sourceA =
       opts.splitMode === 'dates' && heatmaps.length > 0 ? [heatmaps[0]] : heatmaps;
     return buildHeatmap3D(
@@ -307,7 +310,7 @@ export function useTelemetryStore(
   const heatmap3DB = useMemo(() => {
     if (opts.splitMode === 'off') return null;
     const layerB =
-      opts.splitMode === 'risk'
+      opts.splitMode === 'risk' || opts.splitMode === 'phase' || opts.splitMode === 'actors'
         ? 'traffic'
         : state.heatmap === 'off'
           ? 'traffic'

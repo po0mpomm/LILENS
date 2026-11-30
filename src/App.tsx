@@ -510,7 +510,12 @@ function UnifiedShell() {
           onToggleKillArcs={() => setShowKillArcs((k) => !k)}
           onSetVerticalExag={setVerticalExag}
           onSetLightingMode={setLightingMode}
-          onSetSplitMode={setSplitMode}
+          onSetSplitMode={(nextMode) => {
+            if (nextMode === 'dates' && state.dates.length === 1) {
+              dispatch({ type: 'CLEAR_DATES' });
+            }
+            setSplitMode(nextMode);
+          }}
           onClearZone={() => dispatch({ type: 'SET_ZONE_RECT', zone: null })}
           onInspectMatch={(matchId) => dispatch({ type: 'SELECT_MATCH', matchId })}
           onClearRuler={() => setRulerPoints([])}

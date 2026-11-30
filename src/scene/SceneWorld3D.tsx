@@ -137,7 +137,7 @@ export const SceneWorld3D: React.FC<SceneWorld3DProps> = ({
         mapInfo={mapInfo}
         terrain={terrainData}
         opacity={state.heatmapOpts.opacity}
-        visible={volumetricPillars && !coverageMode && state.heatmap !== 'off'}
+        visible={volumetricPillars && !coverageMode && splitMode === 'off' && state.heatmap !== 'off'}
         interactive={state.activeTool === 'pan'}
         verticalExag={verticalExag}
         onHoverPillar={onHoverPillar}
