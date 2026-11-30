@@ -10,3 +10,5 @@ __pycache__/
 analyze.py
 tsconfig.tsbuildinfo
 Product Engineer- Written Test- LILA (1).pdf
+
+.pytest_cache/

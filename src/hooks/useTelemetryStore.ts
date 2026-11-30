@@ -342,7 +342,14 @@ export function useTelemetryStore(
     }
     let cancelled = false;
     const sampleIds = displayedMatches.slice(0, opts.swarmActive ? 40 : 15).map((m) => m.id);
-    Promise.all(sampleIds.map((id) => loadMatch(id).catch(() => null))).then((res) => {
+    Promise.all(
+      sampleIds.map((id) =>
+        loadMatch(id).catch((err) => {
+          console.warn(`Failed to preload match ${id}:`, err);
+          return null;
+        })
+      )
+    ).then((res) => {
       if (!cancelled) setSwarmMatches(res.filter((x): x is MatchData => x !== null));
     });
     return () => {

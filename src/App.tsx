@@ -11,6 +11,7 @@ import { RaidTimelineHUD } from './hud/RaidTimelineHUD';
 import { TacticalTopBar } from './hud/TacticalTopBar';
 import { VisorBanners } from './hud/VisorBanners';
 import { InspectorDrawer, MatchesDrawer } from './hud/VisorDrawer';
+import { PILLAR_BREAKDOWN_RADIUS_UV } from './config';
 import { registerCustomMatch } from './lib/dataLoader';
 import { parseDroppedTelemetryFile } from './lib/parquetDrop';
 import { buildRaidChronicle } from './lib/raidChronicle';
@@ -122,7 +123,7 @@ function UnifiedShell() {
   const activePillar = selectedPillar ?? hoveredPillar;
   const pillarBreakdown = useMemo(() => {
     if (!activePillar) return null;
-    const r = 0.035;
+    const r = PILLAR_BREAKDOWN_RADIUS_UV;
     let kills = 0;
     let deaths = 0;
     let storm = 0;

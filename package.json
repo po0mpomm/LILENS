@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:py": "pytest -v",
+    "insights": "python scripts/insights.py"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

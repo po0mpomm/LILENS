@@ -1,7 +1,10 @@
 /**
  * True O(W * H) 3-Pass Sliding-Window Gaussian KDE Convolution on TypedArrays.
- * Approximates a 2D Gaussian kernel via Central Limit Theorem (Ivan Kutskir algorithm),
- * running in constant time independent of kernel sigma/radius with zero per-cell gradient allocations.
+ *
+ * Why custom:
+ * Approximates a 2D Gaussian kernel via Central Limit Theorem (Ivan Kutskir
+ * algorithm) in constant time independent of kernel sigma/radius, feeding both
+ * 3D GPU DataTextures and 2D Canvas heatmaps with zero per-cell allocations.
  */
 
 function getBoxSizes(sigma: number, passes = 3): number[] {

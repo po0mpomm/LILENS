@@ -1,6 +1,8 @@
+import type React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { sanitizeToolForDimension } from '../src/state';
+import { WebGLErrorBoundary } from '../src/scene/WorldCanvas';
 import { TacticalTopBar } from '../src/hud/TacticalTopBar';
 import { RaidTimelineHUD } from '../src/hud/RaidTimelineHUD';
 import { InspectorDrawer, MatchesDrawer } from '../src/hud/VisorDrawer';
@@ -73,12 +75,12 @@ describe('3D Diegetic Visor HUD Integration', () => {
         activeMatchId="match-001"
         searchQuery=""
         quickFilter="all"
-        onClose={() => {}}
-        onToggleDate={() => {}}
-        onClearDates={() => {}}
-        onSearch={() => {}}
-        onQuickFilter={() => {}}
-        onSelectMatch={() => {}}
+        onClose={() => { }}
+        onToggleDate={() => { }}
+        onClearDates={() => { }}
+        onSearch={() => { }}
+        onQuickFilter={() => { }}
+        onSelectMatch={() => { }}
       />
     );
     expect(matchesHtml).toContain('MATCH VAULT');
@@ -96,16 +98,16 @@ describe('3D Diegetic Visor HUD Integration', () => {
         matchesOpen={false}
         layersOpen={false}
         devHudOpen={true}
-        onSelectMap={() => {}}
-        onSetDimension={() => {}}
-        onSetMode={() => {}}
-        onSetCameraMode={() => {}}
-        onSetTool={() => {}}
-        onTopDownSnap={() => {}}
-        onResetCamera={() => {}}
-        onToggleMatches={() => {}}
-        onToggleLayers={() => {}}
-        onToggleDevHud={() => {}}
+        onSelectMap={() => { }}
+        onSetDimension={() => { }}
+        onSetMode={() => { }}
+        onSetCameraMode={() => { }}
+        onSetTool={() => { }}
+        onTopDownSnap={() => { }}
+        onResetCamera={() => { }}
+        onToggleMatches={() => { }}
+        onToggleLayers={() => { }}
+        onToggleDevHud={() => { }}
       />
     );
     expect(topHtml).toContain('LILA BLACK // 3D');
@@ -121,12 +123,12 @@ describe('3D Diegetic Visor HUD Integration', () => {
         match={null}
         playback={{ t: 0, playing: false, speed: 5, loop: false }}
         kpis={{ matches: 566, kills: 1774, deaths: 504, loot: 8988 }}
-        onApplyPreset={() => {}}
-        onToggleCoverage={() => {}}
-        onTogglePlay={() => {}}
-        onSeek={() => {}}
-        onSetSpeed={() => {}}
-        onToggleLoop={() => {}}
+        onApplyPreset={() => { }}
+        onToggleCoverage={() => { }}
+        onTogglePlay={() => { }}
+        onSeek={() => { }}
+        onSetSpeed={() => { }}
+        onToggleLoop={() => { }}
       />
     );
     expect(timelineHtml).toContain('KILL CHOKES');
@@ -147,19 +149,19 @@ describe('3D Diegetic Visor HUD Integration', () => {
         zoneStats={null}
         rulerStats={null}
         match={MOCK_MATCH}
-        onClose={() => {}}
-        onSetHeatmap={() => {}}
-        onToggleCoverage={() => {}}
-        onToggleVolumetric={() => {}}
-        onToggleStormDome={() => {}}
-        onToggleContours={() => {}}
-        onToggleGrid={() => {}}
-        onToggleKillArcs={() => {}}
-        onSetVerticalExag={() => {}}
-        onClearZone={() => {}}
-        onInspectMatch={() => {}}
-        onClearRuler={() => {}}
-        onFlyToEvent={() => {}}
+        onClose={() => { }}
+        onSetHeatmap={() => { }}
+        onToggleCoverage={() => { }}
+        onToggleVolumetric={() => { }}
+        onToggleStormDome={() => { }}
+        onToggleContours={() => { }}
+        onToggleGrid={() => { }}
+        onToggleKillArcs={() => { }}
+        onSetVerticalExag={() => { }}
+        onClearZone={() => { }}
+        onInspectMatch={() => { }}
+        onClearRuler={() => { }}
+        onFlyToEvent={() => { }}
       />
     );
     expect(inspectorHtml).toContain('3D TACTICAL INSPECTOR');
@@ -184,13 +186,13 @@ describe('3D Diegetic Visor HUD Integration', () => {
         open={true}
         maps={['AmbroseValley', 'Lockdown']}
         matches={MOCK_INDEX.matches}
-        onClose={() => {}}
-        onSelectMap={() => {}}
-        onApplyPreset={() => {}}
-        onToggleCoverage={() => {}}
-        onSetDimension={() => {}}
-        onFlyFinding={() => {}}
-        onSelectMatch={() => {}}
+        onClose={() => { }}
+        onSelectMap={() => { }}
+        onApplyPreset={() => { }}
+        onToggleCoverage={() => { }}
+        onSetDimension={() => { }}
+        onFlyFinding={() => { }}
+        onSelectMatch={() => { }}
       />
     );
     expect(cmdkHtml).toContain('Lockdown NE Storm Trap');
@@ -201,8 +203,8 @@ describe('3D Diegetic Visor HUD Integration', () => {
         activeMap="Lockdown"
         mapInfo={MOCK_INDEX.maps.AmbroseValley}
         visible={true}
-        onDismiss={() => {}}
-        onFlyToFinding={() => {}}
+        onDismiss={() => { }}
+        onFlyToFinding={() => { }}
       />
     );
     expect(dossierHtml).toContain('NE Docks Storm Trap');
@@ -223,10 +225,10 @@ describe('3D Diegetic Visor HUD Integration', () => {
           exfils: [{ u: 0.7, v: 0.3, count: 4 }],
         }}
         showExfils={false}
-        onClose={() => {}}
-        onFlyToSector={() => {}}
-        onToggleExfils={() => {}}
-        onDropFile={async () => {}}
+        onClose={() => { }}
+        onFlyToSector={() => { }}
+        onToggleExfils={() => { }}
+        onDropFile={async () => { }}
       />
     );
     expect(auditHtml).toContain('LEVEL DESIGN AUDIT');
@@ -244,5 +246,12 @@ describe('3D Diegetic Visor HUD Integration', () => {
     );
     expect(elevHtml).toContain('<polyline');
     expect(elevHtml).toContain('#ff3b5c');
+
+    expect(WebGLErrorBoundary.getDerivedStateFromError()).toEqual({ hasError: true });
+    const boundary = new WebGLErrorBoundary({ children: null, onFallback2D: () => {} });
+    boundary.state = { hasError: true };
+    const fallbackHtml = renderToStaticMarkup(boundary.render() as React.ReactElement);
+    expect(fallbackHtml).toContain('3D WEBGL UNAVAILABLE ON THIS DEVICE');
+    expect(fallbackHtml).toContain('SWITCH TO 2D ORTHOGRAPHIC');
   });
 });

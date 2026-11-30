@@ -1,7 +1,10 @@
 /**
  * Static Packed Hilbert R-Tree (Flatbush architecture).
- * Stores all bounding boxes and tree structure in contiguous TypedArrays for zero-GC
- * O(log N + k) viewport culling and O(log N) priority-queue nearest-neighbor queries.
+ *
+ * Why custom over linear scan / external libs:
+ * Unifies O(log N + k) range queries and O(log N) K-NN across both 15,000+ 2D
+ * canvas markers and 3D hover/zone/sightline queries in contiguous TypedArrays
+ * with zero runtime dependencies and zero per-frame GC allocations.
  */
 
 class MinHeap {

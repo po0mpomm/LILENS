@@ -73,7 +73,7 @@ interface WorldCanvasProps {
   onFallback2D?: () => void;
 }
 
-class WebGLErrorBoundary extends React.Component<
+export class WebGLErrorBoundary extends React.Component<
   { children: React.ReactNode; onFallback2D?: () => void },
   { hasError: boolean }
 > {

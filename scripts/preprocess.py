@@ -376,24 +376,17 @@ def export_terrain_heightfields(
         )
 
 
-def export_static_assets(
+def write_index(
     df: pd.DataFrame,
     matches_meta: list[dict],
     days_meta: list[dict],
     map_info: dict[str, dict],
-    out_dir: Path,
-) -> dict[str, float]:
-    data_dir = out_dir / "data"
-    matches_dir = data_dir / "matches"
-    agg_dir = data_dir / "aggregate"
-    heat_dir = data_dir / "heatmaps"
-    for d in [matches_dir, agg_dir, heat_dir]:
-        d.mkdir(parents=True, exist_ok=True)
-
+    data_dir: Path,
+) -> float:
+    """Write index.json containing arena configs, days, and match catalog."""
     max_ts = int(df["ts_epoch_s"].max())
     gen_iso = datetime.datetime.fromtimestamp(max_ts, datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     max_dur = max((m["dur"] for m in matches_meta), default=0)
-
     index_payload = {
         "generated": gen_iso,
         "maxDur": max_dur,
@@ -403,7 +396,11 @@ def export_static_assets(
     }
     index_path = data_dir / "index.json"
     index_path.write_text(json.dumps(index_payload, separators=(",", ":")), encoding="utf-8")
+    return round(index_path.stat().st_size / 1024.0, 2)
 
+
+def write_match_files(df: pd.DataFrame, matches_dir: Path) -> float:
+    """Write lazy-loaded per-match JSONs with [t, u, v, y_norm] trajectories and events."""
     max_match_kb = 0.0
     for match_id, match_df in df.groupby("match_id", sort=True):
         players = []
@@ -448,107 +445,130 @@ def export_static_assets(
         m_path = matches_dir / f"{safe_name}.json"
         m_path.write_text(json.dumps(match_payload, separators=(",", ":")), encoding="utf-8")
         max_match_kb = max(max_match_kb, m_path.stat().st_size / 1024.0)
+    return round(max_match_kb, 2)
+
+
+def write_aggregates(grp_sorted: pd.DataFrame, map_id: str, day_iso: str, agg_dir: Path) -> None:
+    """Write Explore-mode aggregate event JSON for a single (map, day) slice."""
+    match_ids = sorted(grp_sorted["match_id"].unique().tolist())
+    match_idx_map = {mid: i for i, mid in enumerate(match_ids)}
+    ev_grp = grp_sorted[~grp_sorted["event_str"].isin(POSITION_EVENTS)]
+    agg_ev = [
+        [
+            match_idx_map[mid],
+            int(t),
+            float(u),
+            float(v),
+            EVENT_CODE_RULES[ev_s],
+            1 if bot else 0,
+            1 if dup else 0,
+            float(yn),
+        ]
+        for mid, t, u, v, ev_s, bot, dup, yn in zip(
+            ev_grp["match_id"],
+            ev_grp["t"],
+            ev_grp["u"],
+            ev_grp["v"],
+            ev_grp["event_str"],
+            ev_grp["is_bot"],
+            ev_grp["is_dup"],
+            ev_grp["y_norm"],
+        )
+        if ev_s in EVENT_CODE_RULES
+    ]
+    (agg_dir / f"{map_id}_{day_iso}.json").write_text(
+        json.dumps(
+            {"map": str(map_id), "day": str(day_iso), "matches": match_ids, "ev": agg_ev},
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+
+
+def write_heatmaps(grp_sorted: pd.DataFrame, map_id: str, day_iso: str, heat_dir: Path) -> None:
+    """Write sparse 128x128 spatial grids and 30s-bucketed traffic grids for a (map, day)."""
+    grids = {
+        "traffic_human": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+        "traffic_bot": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+        "kill": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+        "death": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+        "storm": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+        "loot": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
+    }
+    traffic_human_timed: dict[tuple[int, int], int] = {}
+    traffic_bot_timed: dict[tuple[int, int], int] = {}
+
+    for t_sec, u, v, ev_s, bot, dup in zip(
+        grp_sorted["t"],
+        grp_sorted["u"],
+        grp_sorted["v"],
+        grp_sorted["event_str"],
+        grp_sorted["is_bot"],
+        grp_sorted["is_dup"],
+    ):
+        col = min(max(int(u * GRID_SIZE), 0), GRID_SIZE - 1)
+        row = min(max(int((1.0 - v) * GRID_SIZE), 0), GRID_SIZE - 1)
+        idx = row * GRID_SIZE + col
+
+        if ev_s in POSITION_EVENTS:
+            t_bucket = (int(t_sec) // 30) * 30
+            if bot:
+                grids["traffic_bot"][idx] += 1
+                traffic_bot_timed[(t_bucket, idx)] = traffic_bot_timed.get((t_bucket, idx), 0) + 1
+            else:
+                grids["traffic_human"][idx] += 1
+                traffic_human_timed[(t_bucket, idx)] = traffic_human_timed.get((t_bucket, idx), 0) + 1
+        elif not dup:
+            if ev_s in KILL_EVENTS:
+                grids["kill"][idx] += 1
+            elif ev_s in ("Killed", "BotKilled"):
+                grids["death"][idx] += 1
+            elif ev_s == "KilledByStorm":
+                grids["storm"][idx] += 1
+                grids["death"][idx] += 1
+            elif ev_s == "Loot":
+                grids["loot"][idx] += 1
+
+    heat_payload: dict = {"map": str(map_id), "day": str(day_iso)}
+    for layer, arr in grids.items():
+        nz = np.nonzero(arr)[0]
+        heat_payload[layer] = [[int(i), int(arr[i])] for i in nz]
+
+    heat_payload["traffic_human_t"] = [
+        [tb, idx, cnt] for (tb, idx), cnt in sorted(traffic_human_timed.items())
+    ]
+    heat_payload["traffic_bot_t"] = [
+        [tb, idx, cnt] for (tb, idx), cnt in sorted(traffic_bot_timed.items())
+    ]
+
+    (heat_dir / f"{map_id}_{day_iso}.json").write_text(
+        json.dumps(heat_payload, separators=(",", ":")), encoding="utf-8"
+    )
+
+
+def export_static_assets(
+    df: pd.DataFrame,
+    matches_meta: list[dict],
+    days_meta: list[dict],
+    map_info: dict[str, dict],
+    out_dir: Path,
+) -> dict[str, float]:
+    data_dir = out_dir / "data"
+    matches_dir = data_dir / "matches"
+    agg_dir = data_dir / "aggregate"
+    heat_dir = data_dir / "heatmaps"
+    for d in [matches_dir, agg_dir, heat_dir]:
+        d.mkdir(parents=True, exist_ok=True)
+
+    index_kb = write_index(df, matches_meta, days_meta, map_info, data_dir)
+    max_match_kb = write_match_files(df, matches_dir)
 
     for (map_id, day_iso), grp in df.groupby(["map_id", "primary_date"], sort=True):
         grp_sorted = grp.sort_values(["match_id", "t", "event_str", "u", "v"])
-        match_ids = sorted(grp_sorted["match_id"].unique().tolist())
-        match_idx_map = {mid: i for i, mid in enumerate(match_ids)}
+        write_aggregates(grp_sorted, str(map_id), str(day_iso), agg_dir)
+        write_heatmaps(grp_sorted, str(map_id), str(day_iso), heat_dir)
 
-        ev_grp = grp_sorted[~grp_sorted["event_str"].isin(POSITION_EVENTS)]
-        agg_ev = [
-            [
-                match_idx_map[mid],
-                int(t),
-                float(u),
-                float(v),
-                EVENT_CODE_RULES[ev_s],
-                1 if bot else 0,
-                1 if dup else 0,
-                float(yn),
-            ]
-            for mid, t, u, v, ev_s, bot, dup, yn in zip(
-                ev_grp["match_id"],
-                ev_grp["t"],
-                ev_grp["u"],
-                ev_grp["v"],
-                ev_grp["event_str"],
-                ev_grp["is_bot"],
-                ev_grp["is_dup"],
-                ev_grp["y_norm"],
-            )
-            if ev_s in EVENT_CODE_RULES
-        ]
-        (agg_dir / f"{map_id}_{day_iso}.json").write_text(
-            json.dumps(
-                {"map": str(map_id), "day": str(day_iso), "matches": match_ids, "ev": agg_ev},
-                separators=(",", ":"),
-            ),
-            encoding="utf-8",
-        )
-
-        grids = {
-            "traffic_human": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-            "traffic_bot": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-            "kill": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-            "death": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-            "storm": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-            "loot": np.zeros(GRID_SIZE * GRID_SIZE, dtype=np.int32),
-        }
-        # 30-second time-bucketed traffic counts: (bucket_start_s, cell_idx) -> count
-        traffic_human_timed: dict[tuple[int, int], int] = {}
-        traffic_bot_timed: dict[tuple[int, int], int] = {}
-
-        for t_sec, u, v, ev_s, bot, dup in zip(
-            grp_sorted["t"],
-            grp_sorted["u"],
-            grp_sorted["v"],
-            grp_sorted["event_str"],
-            grp_sorted["is_bot"],
-            grp_sorted["is_dup"],
-        ):
-            col = min(max(int(u * GRID_SIZE), 0), GRID_SIZE - 1)
-            row = min(max(int((1.0 - v) * GRID_SIZE), 0), GRID_SIZE - 1)
-            idx = row * GRID_SIZE + col
-
-            if ev_s in POSITION_EVENTS:
-                t_bucket = (int(t_sec) // 30) * 30
-                if bot:
-                    grids["traffic_bot"][idx] += 1
-                    traffic_bot_timed[(t_bucket, idx)] = traffic_bot_timed.get((t_bucket, idx), 0) + 1
-                else:
-                    grids["traffic_human"][idx] += 1
-                    traffic_human_timed[(t_bucket, idx)] = traffic_human_timed.get((t_bucket, idx), 0) + 1
-            elif not dup:
-                if ev_s in KILL_EVENTS:
-                    grids["kill"][idx] += 1
-                elif ev_s in ("Killed", "BotKilled"):
-                    grids["death"][idx] += 1
-                elif ev_s == "KilledByStorm":
-                    grids["storm"][idx] += 1
-                    grids["death"][idx] += 1
-                elif ev_s == "Loot":
-                    grids["loot"][idx] += 1
-
-        heat_payload: dict = {"map": str(map_id), "day": str(day_iso)}
-        for layer, arr in grids.items():
-            nz = np.nonzero(arr)[0]
-            heat_payload[layer] = [[int(i), int(arr[i])] for i in nz]
-
-        heat_payload["traffic_human_t"] = [
-            [tb, idx, cnt] for (tb, idx), cnt in sorted(traffic_human_timed.items())
-        ]
-        heat_payload["traffic_bot_t"] = [
-            [tb, idx, cnt] for (tb, idx), cnt in sorted(traffic_bot_timed.items())
-        ]
-
-        (heat_dir / f"{map_id}_{day_iso}.json").write_text(
-            json.dumps(heat_payload, separators=(",", ":")), encoding="utf-8"
-        )
-
-    return {
-        "index_kb": round(index_path.stat().st_size / 1024.0, 2),
-        "max_match_kb": round(max_match_kb, 2),
-    }
+    return {"index_kb": index_kb, "max_match_kb": max_match_kb}
 
 
 def write_report(
