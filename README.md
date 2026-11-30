@@ -64,10 +64,22 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
 ## 🎬 Live Walkthrough
 
 <div align="center">
-  <img src="docs/assets/walkthrough.gif" alt="LILA BLACK Match Replay Walkthrough" width="88%" />
+  <img src="docs/assets/walkthrough.gif" alt="LILA BLACK Full-Feature Walkthrough — 3D Explore, Sightline, Storm Sim, Swarm Flow, Audit, FPP Replay & 2D Ortho" width="88%" />
   <br/>
-  <sub><b>Unified Telemetry Replay:</b> Smooth 60 fps interpolation across 3D terrain &amp; 2D ortho views, clickable Kill &amp; Storm Feed, FPP eye-height tracking, and death-time freezes.</sub>
+  <sub><b>Complete Feature Tour (Live on <a href="https://lilens.vercel.app">lilens.vercel.app</a>):</b> 3D PBR Explore &amp; Volumetric Columns → 360° BVH Sightline Lab → Storm Sandbox → 40-Match Swarm Flow → Map Health Audit &amp; <code>.nakama-0</code> Dropzone → FPP Match Replay &amp; Chronicle → 2D Orthographic Canvas.</sub>
 </div>
+
+<br/>
+
+| Step | Feature | How to Try It Live |
+|---|---|---|
+| **1** | **3D PBR Explore &amp; Volumetric Columns** | Open [`lilens.vercel.app`](https://lilens.vercel.app) → hover/click any hexagonal spire to inspect `K / D / L / M` and jump into its match; switch **Kill / Death / Storm / Loot / Dead Zones** in the bottom bar. |
+| **2** | **360° BVH Sightline Lab** | Click **`SIGHTLINE`** in the top bar → click any ridge or sniper perch to compute live 120-ray BVH exposure %, `Avg/Max Shot Range`, and historical kills/deaths in Line-of-Sight. |
+| **3** | **Interactive Storm Sandbox** | Click **`STORM SIM`** → click anywhere on the map and drag the radius slider (`100u–450u`) to measure live **Storm Lives Saved (`%` mortality reduction)**. |
+| **4** | **40-Match Swarm Flow** | Click **`SWARM FLOW`** in the bottom bar to animate 40 matches simultaneously (`00:00 → 13:40`) as cyan human &amp; amber bot streams across the 3D terrain. |
+| **5** | **Map Health Audit &amp; `.nakama-0` Dropzone** | Click **`AUDIT`** in the top bar to view **Grade (`A–D`)**, Kill Gini, Dead Geometry %, Human↔Bot `r`, toggle **Inferred Exfil Beacons**, or drop any raw `.nakama-0` Parquet file (`hyparquet`). |
+| **6** | **Match Replay, FPP &amp; Raid Chronicle** | Switch to **`REPLAY`**, open **`VAULT`** (`V`) to pick any match, click **`FPP`** (or an actor cone) for eye-height playback, jump via **`CHRONICLE`** beats, or measure terrain LOS with **`LASER LOS`**. |
+| **7** | **Unified `2D ↔ 3D` + Lenses (`I` / `Ctrl+K`)** | Press **`2` / `3`** to cross-fade to the 2D Orthographic engine; open **`LAYERS`** (`I`) for **3D Split-Lens (`0-3M/3M+`, `HUM/BOT`)** &amp; **`OVERCAST / GOLDEN / NIGHT`** lighting; press **`Ctrl+K`** for Command Palette. |
 
 ---
 
