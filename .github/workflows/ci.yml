@@ -21,11 +21,11 @@ jobs:
       - run: npm run build
       - name: Install Playwright & run E2E smoke test
         run: |
-          npx --yes playwright@1.51.0 install chromium --with-deps
+          npx playwright install chromium --with-deps
           npx vite preview --port 4173 --strictPort &
           SERVER_PID=$!
           sleep 2
-          npx --yes -p playwright@1.51.0 node tests/e2e.mjs
+          node tests/e2e.mjs
           kill $SERVER_PID || true
 
   data:

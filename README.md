@@ -47,26 +47,26 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
   * Hover or click any Kill, Death, Storm, or Loot diamond in 3D space to inspect timestamp/actor/match details and fly directly into its Replay.
   * Parabolic ballistic killer→victim arcs run real **`three-mesh-bvh`** terrain Line-of-Sight raycasts (`CLEAR` vs `BLOCKED`).
 * **3-Mode Cinematic Camera Rig (`src/scene/CameraRig.tsx`):**
-  * **ORBIT:** Smooth damped 3D orbit with `+` / `−` Zoom controls, `TOP` snap, and `RESET`.
+  * **ORBIT:** Smooth damped 3D orbit with bottom-right `+` / `−` / `⌖` (Reset) dock and `TOP-DOWN SNAP` in `MORE ▾`.
   * **FPP (First-Person Perspective):** Exponentially damped eye-height camera riding the player's actual `(x, y, z)` replay path across the terrain with vertical combat/storm light beams.
-  * **FLYTHROUGH:** Director camera gliding between key combat &amp; storm moments.
+  * **FLYTHROUGH:** Director camera gliding between key combat &amp; storm moments (`MORE ▾` → `FLYTHROUGH CAM`).
 * **Unified `2D ↔ 3D` Visor HUD (`src/App.tsx`, `src/hud/`):**
-  * `3D` opens by default; switching **`2D ↔ 3D`** (`2` / `3` keys) smoothly cross-fades between the 3D World and the full 2D `CanvasView` (Cluster Hotspots, 2D Gaussian KDE, Zone Box, PiP minimap) underneath the **exact same persistent Visor HUD**.
-* **3D Level-Design Simulation &amp; Audit Engines (`SIGHTLINE` · `STORM SIM` · `SWARM FLOW` · `AUDIT`):**
+  * `3D` opens by default; switching **`2D ↔ 3D`** (`2` / `3` keys) smoothly cross-fades between the 3D World and the full 2D `CanvasView` (Cluster Hotspots, 2D Gaussian KDE, Zone Box, PiP minimap, Split-Lens) underneath the **exact same persistent Visor HUD**.
+* **3D Level-Design Simulation &amp; Audit Engines (`SIGHTLINE` · `STORM SIM` · `ALL MATCHES` · `AUDIT`):**
   * **360° Terrain-Relief Sightline Explorer (`src/scene/SightlineIsovist3D.tsx`):** Fires 120 BVH rays over the `256×256` telemetry heightfield (`MACRO RELIEF ONLY · NO BUILDINGS`) to estimate open-ground exposure %, shot range, and historical kills/deaths inside terrain Line-of-Sight.
-  * **Interactive `STORM SIM` Sandbox:** Click anywhere on the 3D arena to relocate the safe-zone cylinder &amp; tune radius (`100u–450u`) with live **Storm Lives Saved (`%` mortality reduction)**.
-  * **40-Match `SWARM FLOW` Time-Lapse (`src/scene/SwarmFlow3D.tsx`):** Animates 40 matches simultaneously (`00:00 → 13:40`) as luminous human/bot streams flooding across the 3D terrain.
-  * **Automated Map Health Scorecard + Client-Side `.nakama-0` Dropzone (`AUDIT`):** Computes **Grade (`A–D`)**, **Kill Choke Gini**, **Dead Geometry `0`-Traffic %**, **Human↔Bot Correlation `r`**, **3D Exfil Beacons**, and parses dropped raw `.nakama-0` Parquet files in-browser via **`hyparquet`**.
-  * **Creative Storytelling &amp; Comparison Lenses:** **3D Split-Screen Wipe Lens (`0-3M / 3M+` · `HUM / BOT`)**, **Terrain Elevation Cross-Section SVG** on `LASER LOS`, clickable **Raid Chronicle** beats, **`OVERCAST | GOLDEN | NIGHT OPS`** lighting, **`Ctrl+K` Command Palette**, **`SNAP`** PNG export, and **`SHARE`** deep-link copy.
+  * **Interactive `STORM SIM` Sandbox (`CIRCULAR MODEL`):** Click anywhere on the 3D arena to relocate the safe-zone cylinder &amp; tune radius (`100u–450u`) with live **Storm Lives Saved (`%` mortality reduction)**; click `STORM SIM` again or `✕` to close.
+  * **40-Match `ALL MATCHES` Time-Lapse (`src/scene/SwarmFlow3D.tsx`):** Animates 40 matches simultaneously (`00:00 → 13:40`) as cyan human &amp; amber bot streams flooding across the 3D terrain.
+  * **Composite Telemetry Scorecard + Client-Side `.nakama-0` Dropzone (`AUDIT`):** Computes **Heuristic (`A–D`)**, **Kill Choke Gini**, **Unvisited BBox Cells `0`-Traffic %**, **Human↔Bot Correlation `r`**, **Inferred Endpoints**, and parses dropped raw `.nakama-0` Parquet files in-browser via **`hyparquet`**.
+  * **Creative Storytelling &amp; Comparison Lenses:** **Split-Screen Wipe Lens (`KILLS / TRAFFIC` · `DAY A / DAY B` · `0-3M / 3M+` · `HUM / BOT`)** in both **2D and 3D**, **Terrain Elevation Cross-Section SVG** on `MEASURE`, clickable **Chronicle** timeline beats, **`OVERCAST | GOLDEN | NIGHT OPS`** lighting, **`Ctrl+K` Command Palette**, and `EXPORT PNG` / `COPY SHARE URL` in `MORE ▾`.
 
 ---
 
 ## 🎬 Live Walkthrough
 
 <div align="center">
-  <img src="docs/assets/walkthrough.gif" alt="LILA BLACK Full-Feature Walkthrough — 3D Explore, Sightline, Storm Sim, Swarm Flow, Audit, FPP Replay & 2D Ortho" width="88%" />
+  <img src="docs/assets/walkthrough.gif" alt="LILA BLACK Full-Feature Walkthrough — 3D Explore, Sightline, Storm Sim, All Matches, Audit, FPP Replay & 2D Ortho" width="88%" />
   <br/>
-  <sub><b>Complete Feature Tour (Live on <a href="https://lilens.vercel.app">lilens.vercel.app</a>):</b> 3D PBR Explore &amp; Volumetric Columns → 360° BVH Sightline Lab → Storm Sandbox → 40-Match Swarm Flow → Map Health Audit &amp; <code>.nakama-0</code> Dropzone → FPP Match Replay &amp; Chronicle → 2D Orthographic Canvas.</sub>
+  <sub><b>Complete Feature Tour (Live on <a href="https://lilens.vercel.app">lilens.vercel.app</a>):</b> 3D PBR Explore &amp; Volumetric Columns → 360° Terrain Sightline → Storm Sandbox → 40-Match All-Matches Replay → Audit &amp; <code>.nakama-0</code> Dropzone → FPP Match Replay &amp; Chronicle → 2D Orthographic Canvas &amp; Split-Lens.</sub>
 </div>
 
 <br/>
@@ -74,12 +74,12 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
 | Step | Feature | How to Try It Live |
 |---|---|---|
 | **1** | **3D PBR Explore &amp; Volumetric Columns** | Open [`lilens.vercel.app`](https://lilens.vercel.app) → hover/click any hexagonal spire to inspect `K / D / L / M` and jump into its match; switch **Kill / Death / Storm / Loot / Dead Zones** in the bottom bar. |
-| **2** | **360° BVH Sightline Lab** | Click **`SIGHTLINE`** in the top bar → click any ridge or sniper perch to compute live 120-ray BVH exposure %, `Avg/Max Shot Range`, and historical kills/deaths in Line-of-Sight. |
-| **3** | **Interactive Storm Sandbox** | Click **`STORM SIM`** → click anywhere on the map and drag the radius slider (`100u–450u`) to measure live **Storm Lives Saved (`%` mortality reduction)**. |
-| **4** | **40-Match Swarm Flow** | Click **`SWARM FLOW`** in the bottom bar to animate 40 matches simultaneously (`00:00 → 13:40`) as cyan human &amp; amber bot streams across the 3D terrain. |
-| **5** | **Map Health Audit &amp; `.nakama-0` Dropzone** | Click **`AUDIT`** in the top bar to view **Grade (`A–D`)**, Kill Gini, Dead Geometry %, Human↔Bot `r`, toggle **Inferred Exfil Beacons**, or drop any raw `.nakama-0` Parquet file (`hyparquet`). |
-| **6** | **Match Replay, FPP &amp; Raid Chronicle** | Switch to **`REPLAY`**, open **`VAULT`** (`V`) to pick any match, click **`FPP`** (or an actor cone) for eye-height playback, jump via **`CHRONICLE`** beats, or measure terrain LOS with **`LASER LOS`**. |
-| **7** | **Unified `2D ↔ 3D` + Lenses (`I` / `Ctrl+K`)** | Press **`2` / `3`** to cross-fade to the 2D Orthographic engine; open **`LAYERS`** (`I`) for **3D Split-Lens (`0-3M/3M+`, `HUM/BOT`)** &amp; **`OVERCAST / GOLDEN / NIGHT`** lighting; press **`Ctrl+K`** for Command Palette. |
+| **2** | **360° Terrain Sightline (`MACRO RELIEF ONLY`)** | Click **`SIGHTLINE`** in the top bar → click any ridge to compute live 120-ray BVH terrain-relief exposure %, `Avg/Max Shot Range`, and historical kills/deaths in terrain LOS. |
+| **3** | **Interactive Storm Sandbox (`CIRCULAR MODEL`)** | Click **`STORM SIM`** → click anywhere on the map and drag the radius slider (`100u–450u`) to measure live **Storm Lives Saved**; click **`STORM SIM`** again to toggle off. |
+| **4** | **40-Match `ALL MATCHES` Time-Lapse** | Click **`ALL MATCHES`** in the bottom bar to animate 40 matches simultaneously (`00:00 → 13:40`) as cyan human &amp; amber bot streams across the 3D terrain. |
+| **5** | **Composite Scorecard &amp; `.nakama-0` Dropzone** | Click **`AUDIT`** in the top bar to view **Heuristic (`A–D`)**, Kill Gini, Unvisited BBox Cells %, Human↔Bot `r`, toggle **Inferred Endpoints**, or drop any raw `.nakama-0` Parquet file (`hyparquet`). |
+| **6** | **Match Replay, FPP &amp; `MEASURE`** | Switch to **`REPLAY`**, open **`MATCHES`** (`V`) to pick any match (drawer stays open while comparing), click **`FPP`** (or an actor cone) for eye-height playback, or measure terrain LOS with **`MEASURE`**. |
+| **7** | **Unified `2D ↔ 3D` + Split-Lens (`I` / `Ctrl+K`)** | Press **`2` / `3`** to cross-fade to the 2D Orthographic engine; open **`INSPECTOR`** (`I`) for **Split-Screen Wipe Lens (`KILLS / TRAFFIC`, `DAY A / DAY B`, `0-3M/3M+`, `HUM/BOT`)** in both 2D &amp; 3D; press **`Ctrl+K`** for Command Palette. |
 
 ---
 
@@ -216,7 +216,9 @@ LILENS/
 │   └── lib/                 # Dynamic UV/3D mapping, interpolation, 256-stop semantic KDE LUTs, URL sync
 ├── tests/
 │   ├── core.test.ts         # Vitest DSA, 3D coordinate & heightfield math (12 tests)
-│   └── ui.test.tsx          # React UI & Visor HUD integration suite (2 tests)
+│   ├── ui.test.tsx          # React UI, Visor HUD & WebGL fallback suite (2 tests)
+│   ├── test_preprocess.py   # Pytest ETL invariants & export suite (1 test)
+│   └── e2e.mjs              # Playwright headless Chromium smoke test (CI)
 ├── ARCHITECTURE.md          # Architecture, mapping & tradeoffs
 ├── INSIGHTS.md              # 3 data-backed Level Design insights
 └── vercel.json              # Static deployment config
@@ -234,9 +236,11 @@ LILENS/
 
 ```bash
 npm install
-npm test        # Vitest suite (14 tests): DSA, 3D terrain math, semantic LUTs, Visor & 2D UI
-npm run dev     # Start LILA BLACK 3D + 2D Telemetry HUD at http://localhost:5173
-npm run build   # Strict TypeScript check + production bundle -> dist/
+npm test          # Vitest suite (14 tests): DSA, 3D terrain math, Visor & WebGL fallback
+npm run test:py   # Pytest ETL suite (1 test): timestamp, bot regex, D-DUP & UV invariants
+npm run insights  # Reproduce all quantitative stats cited in INSIGHTS.md
+npm run dev       # Start LILA BLACK 3D + 2D Telemetry HUD at http://localhost:5173
+npm run build     # Strict TypeScript check + production bundle -> dist/
 ```
 
 ### 2. Re-run Telemetry Preprocessing *(optional — `public/` assets are pre-built)*
