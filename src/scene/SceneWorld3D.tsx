@@ -62,6 +62,7 @@ interface SceneWorld3DProps {
   onHoverEvent: (ev: Event3DItem | null) => void;
   onClickEvent: (ev: Event3DItem) => void;
   onBearingChange: (deg: number) => void;
+  onFallback2D?: () => void;
 }
 
 export const SceneWorld3D: React.FC<SceneWorld3DProps> = ({
@@ -107,9 +108,10 @@ export const SceneWorld3D: React.FC<SceneWorld3DProps> = ({
   onHoverEvent,
   onClickEvent,
   onBearingChange,
+  onFallback2D,
 }) => {
   return (
-    <WorldCanvas lightingMode={lightingMode} active={active}>
+    <WorldCanvas lightingMode={lightingMode} active={active} onFallback2D={onFallback2D}>
       <TerrainMesh
         mapInfo={mapInfo}
         terrain={terrainData}

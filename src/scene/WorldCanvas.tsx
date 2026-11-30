@@ -70,6 +70,49 @@ interface WorldCanvasProps {
   active?: boolean;
   children?: React.ReactNode;
   onPointerMissed?: () => void;
+  onFallback2D?: () => void;
+}
+
+class WebGLErrorBoundary extends React.Component<
+  { children: React.ReactNode; onFallback2D?: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            background: '#07090c',
+            color: '#e2e8f0',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 12,
+            zIndex: 5,
+          }}
+        >
+          <div style={{ color: '#f59e0b', fontWeight: 700 }}>
+            3D WEBGL UNAVAILABLE ON THIS DEVICE
+          </div>
+          {this.props.onFallback2D && (
+            <button type="button" className="visor-btn active" onClick={this.props.onFallback2D}>
+              SWITCH TO 2D ORTHOGRAPHIC →
+            </button>
+          )}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 /**
@@ -82,6 +125,7 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
   active = true,
   children,
   onPointerMissed,
+  onFallback2D,
 }) => {
   const isGolden = lightingMode === 'golden';
   const isNight = lightingMode === 'night';
@@ -104,8 +148,9 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         overflow: 'hidden',
       }}
     >
-      <Canvas
-        frameloop={active ? 'always' : 'never'}
+      <WebGLErrorBoundary onFallback2D={onFallback2D}>
+        <Canvas
+          frameloop={active ? 'always' : 'never'}
         shadows
         dpr={[1, 2]}
         camera={{ position: [0, 68, 72], fov: 45, near: 0.25, far: 600 }}
@@ -184,7 +229,8 @@ export const WorldCanvas: React.FC<WorldCanvasProps> = ({
         <Suspense fallback={null}>{children}</Suspense>
 
         <PostFX />
-      </Canvas>
+        </Canvas>
+      </WebGLErrorBoundary>
     </div>
   );
 };

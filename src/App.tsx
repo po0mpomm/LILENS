@@ -400,6 +400,7 @@ function UnifiedShell() {
               flyToUv(ev.u, ev.v);
             }}
             onBearingChange={setBearingDeg}
+            onFallback2D={() => handleSetDimension('2d')}
           />
         )}
       </div>

@@ -42,7 +42,7 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
   * Reconstructs `256×256` world heightfields directly from raw Parquet `y` elevation (`AmbroseValley 100–152u`, `GrandRift 8.6–41.7u`, `Lockdown 33–63.7u`) via anchored harmonic diffusion.
   * `THREE-CustomShaderMaterial` (`MeshStandardMaterial`) adds luminance micro-relief, slope-stratified cliff rock, crevice ambient occlusion, **animated glossy PBR water**, anti-aliased topographic contours, and `A1–H8` sector grids.
 * **Faceted Volumetric 3D Density Columns (`src/scene/VolumetricHeatmap.tsx`):**
-  * Built on `visgl/deck.gl` (`ColumnLayer` / `HexagonLayer`) + `vasturiano/three-globe` (`hexbin`) shader patterns: base-pivot hexagonal prisms with negative-space margins, vertical height gradients, bright architectural caps, and **hover/click inspection** (`Kills · Deaths · Loot · Matches · Click to Zoom + Inspect Match`).
+  * Inspired by `deck.gl` (`ColumnLayer` / `HexagonLayer`) and `three-globe` (`hexbin`) visual patterns, implemented natively via Three.js `InstancedMesh` + `CustomShaderMaterial`: base-pivot hexagonal prisms with negative-space margins, vertical height gradients, bright architectural caps, and **hover/click inspection** (`Kills · Deaths · Loot · Matches · Click to Zoom + Inspect Match`).
 * **Interactive 3D Event Diamonds &amp; BVH Kill Arcs (`src/scene/EventBeacons3D.tsx`):**
   * Hover or click any Kill, Death, Storm, or Loot diamond in 3D space to inspect timestamp/actor/match details and fly directly into its Replay.
   * Parabolic ballistic killer→victim arcs run real **`three-mesh-bvh`** terrain Line-of-Sight raycasts (`CLEAR` vs `BLOCKED`).

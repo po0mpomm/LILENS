@@ -4,40 +4,46 @@ All findings below were discovered using the LILA Visualizer (Explore Heatmaps +
 
 ---
 
-## Insight 1: Lockdown's Northeast Chokepoint Drives a 3.3× Higher Storm Death Rate
+## Insight 1: Lockdown Has a 3.31× Higher Late-Match Storm Death Rate Than AmbroseValley
 
-- **What caught our eye:** While inspecting the **Storm** heatmap and per-map stat cards in Explore mode, `Lockdown` had the exact same raw number of storm deaths (`17`) as `AmbroseValley` (`17`), despite having less than one-third as many matches. Switching to `Lockdown` revealed those deaths heavily clustered in the upper-right industrial quadrants rather than spread evenly around the perimeter.
+- **What caught our eye:** In Explore mode, `Lockdown` recorded the exact same raw count of storm deaths (`17`) as `AmbroseValley` (`17`), despite having less than one-third as many matches (`171` vs `566`).
 - **Proof in the data:**
-  - **Per-match storm death rate:** `Lockdown` = `17 / 171` (**9.94%** of matches) vs. `AmbroseValley` = `17 / 566` (**3.00%** of matches) — **3.31× higher** (`GrandRift` = `5 / 59`, **8.47%**, smaller sample).
-  - **Spatial clustering:** **10 of 17 (58.8%)** of `Lockdown` storm deaths occur in the **Northeast quadrant** (`u ≥ 0.5, v ≥ 0.5`, e.g. `(0.549, 0.752)`, `(0.817, 0.607)`, `(0.536, 0.724)`), directly adjacent to the impassable northern coastal bay and dense shipping/highway walls visible on `Lockdown_Minimap`.
-  - **Timing:** All `17` Lockdown storm deaths happen late (`t = 655s–824s`, median `761s` / `12m 41s`), showing players survive the combat phase but fail the final extraction push.
-- **Actionable recommendation & affected metrics:**
-  - Open a traversable escape route or add a secondary extraction point accessible from Lockdown's Northeast industrial docks, or tune late-phase storm push speed when the zone sweeps across the northern bay edge.
-  - **Metrics impacted:** Lockdown extraction completion rate, late-match storm mortality rate (target: reduce from `9.94%` toward `~3–5%`), and post-loot player frustration.
-- **Why a Level Designer should care:** Dying to map geometry/storm pinches after surviving 12+ minutes feels unfair compared to losing a gunfight. Fixing this single Northeast traversal bottleneck protects player retention on Lockdown without altering combat pacing.
+  - **Per-match storm mortality:** `Lockdown` = `17 / 171` (**9.94%**) vs. `AmbroseValley` = `17 / 566` (**3.00%**, Fisher exact $p \approx 0.0005$; `GrandRift` = `5 / 59`, **8.47%**, smaller sample).
+  - **Match pacing & timing:** `Lockdown` matches run **86s longer** at the median (`448s` vs `362s` on `AmbroseValley`), and all `17` Lockdown storm deaths occur late (`t = 655s–824s`, median `761s` / `12m 41s`).
+  - **Spatial caveat:** `10 / 17` (**58.8%**) occur in the Northeast quadrant (`u ≥ 0.5, v ≥ 0.5`), though that quadrant also carries `~44%` of late-match human traffic ($p \approx 0.23$ vs traffic baseline), pointing to a map-wide late-circle pacing issue concentrated around the busiest NE quarter.
+- **Actionable items:**
+  - Soften late-phase storm closing speed or add late-match traversal shortcuts out of Lockdown's NE industrial quadrant (`u ≥ 0.5, v ≥ 0.5`).
+- **Metrics affected (Baseline → Target):**
+  - **Lockdown storm death rate:** `9.94%` → **`3.0–5.0%`** (parity with `AmbroseValley`).
+  - **Late-match (`t > 650s`) survivability** on `Lockdown`.
+- **Why a Level Designer should care:** Losing players to the zone after surviving 11–13 minutes of combat creates high-frustration deaths unrelated to gunplay skill. Tuning late-circle pacing protects retention without altering combat density.
 
 ---
 
-## Insight 2: AmbroseValley Has an Uncontested Western "Safe Loot Farm" (`474` Loot vs. `1` Kill)
+## Insight 2: AmbroseValley Combines a Central Combat Corridor (`21.3%` Kills) With an Extreme `474:1` Western Safe-Loot Outlier
 
-- **What caught our eye:** Toggling between the **Loot** and **Kills** heatmaps on `AmbroseValley` showed strong overall alignment across central urban and river-crossing sectors (`Pearson r = 0.682` across 16×16 sectors). However, the walled compound on the far western edge (`u ≈ 0.09, v ≈ 0.59`) lit up brightly on the Loot heatmap while remaining almost completely cold on the Kills heatmap.
+- **What caught our eye:** Switching between **Kill** and **Loot** heatmaps on `AmbroseValley` (`566` matches) shows strong overall macro-alignment across non-empty 16×16 sectors, yet the far-western walled compound (`u ≈ 0.09, v ≈ 0.59`) glows hot on Loot while staying virtually dead on Kills.
 - **Proof in the data:**
-  - Across `AmbroseValley`, the baseline ratio is `8,988` loot pickups to `1,774` kills (**5.1 loot per kill**), with `21.2%` of all kills (`377 / 1,774`) concentrated in the central river/town corridor (`u ≈ 0.41–0.53, v ≈ 0.47–0.53`).
-  - Inside the far-west compound sector (`u ∈ [0.0625, 0.125)`, `v ∈ [0.5625, 0.625)`), players visited across **87 distinct matches** and logged **474 loot pickups** (`5.45` loot/visited match; 5.3% of all AmbroseValley loot) against **only 1 `BotKill` (`0.011` kills/visited match) and 0 deaths** (`474:1` loot-to-kill ratio vs. `15.88` loot/match and `3.13` kills/match map-wide). *(Note: static container-spawn counts are not in telemetry, so the actionable anomaly is near-zero combat across `87` match visits.)*
-- **Actionable recommendation & affected metrics:**
-  - Place a patrolling bot squad inside or along the road exit of the western walled compound (`u ≈ 0.09, v ≈ 0.59`), or shift a portion of its container density inward toward the central river bridges where combat naturally occurs.
-  - **Metrics impacted:** Risk-reward parity per POI, early-match bot engagement rate, and economy inflation from zero-risk loot runs.
-- **Why a Level Designer should care:** Extraction shooters depend on tension between loot reward and combat risk. Once players learn that an outer compound offers high loot volume with zero threat, match flow hollows out away from the central map landmarks designers want players contesting.
+  - **Central river/town corridor:** The top 3 adjacent central 16×16 sectors — `(6,7)`, `(6,8)`, and `(8,7)` (`u ∈ [0.375, 0.5625]`, `v ∈ [0.4375, 0.5625]`) — account for **`377 / 1,774` kills (`21.3%`)**.
+  - **Far-west compound outlier:** Inside 16×16 sector `(1,9)` (`u ∈ [0.0625, 0.125)`, `v ∈ [0.5625, 0.625)`), players visited across **87 matches** and collected **474 loot pickups** (`5.45` loot/visited match) with **only 1 `BotKill` (`0.011` kills/visited match) and 0 deaths** — a **`474:1`** loot-to-kill ratio vs. the map-wide baseline of **`5.07:1`** (`8,988` loot / `1,774` kills, `15.88` loot/match and `3.13` kills/match). *(Note: other outer sectors also lean safe, e.g. `546:4` and `264:4`, and static container-spawn counts are absent from telemetry; `(1,9)` is the sharpest zero-death extreme.)*
+- **Actionable items:**
+  - Add a patrolling bot squad at the western compound road exit (`u ≈ 0.09, v ≈ 0.59`) or shift a fraction of its container density inward toward central river bridges.
+- **Metrics affected (Baseline → Target):**
+  - **Sector `(1,9)` combat engagement:** `0.011` kills/visit → **`0.3–0.5` kills/visit** (`474:1` → **`15–25:1`** loot-to-kill).
+  - **Risk-reward parity** and early-match encounter rate across outer POIs.
+- **Why a Level Designer should care:** Extraction shooters rely on risk-reward tension. Uncontested outer loot runs let players farm safely while bypassing the central landmarks designers built for multi-squad conflict.
 
 ---
 
-## Insight 3: `97.9%` Solo-Human Telemetry Masks PvP Sightlines — While GrandRift Hyper-Concentrates in 2 POIs
+## Insight 3: `97.9%` Solo-Human Lobbies Prevent PvP Tuning While GrandRift Funnels `42.1%` of Kills Into 5 Sectors
 
-- **What caught our eye:** Filtering matches by human/bot counts and comparing Explore traffic across maps revealed two structural truths: nearly every match in this 5-day dataset is a solo human instance (`0` multi-squad PvP clashes), and `GrandRift` exhibits extreme traffic/combat funneling compared to `AmbroseValley`.
+- **What caught our eye:** Filtering matches by human/bot counts exposed a dataset-wide structural limit: almost zero PvP encounters exist in this 5-day sample, while on `GrandRift` (`n = 59` matches) nearly half of all combat clusters into a handful of minimap-labeled POIs.
 - **Proof in the data:**
-  - **Match composition:** Out of `796` matches, **779 (97.86%) have exactly 1 human**, `16 (2.01%)` are bot-only (`0` humans), and only **1 match (0.13%) has 2 humans**. Combat is **99.8% PvE** (`2,415 BotKill` + `700 BotKilled` vs. just `3 Kill` / `3 Killed` pairs).
-  - **Spatial concentration on GrandRift (`n = 59` matches — smaller 5-day sample vs. `566` on AmbroseValley):** Only **11.6%** of GrandRift's 128×128 grid cells record human movement (vs. **30.0%** on AmbroseValley), and **42.1% of all kills** fall inside just the top 5 macro-sectors — led by minimap-labeled **Mine Pit** (`u ≈ 0.47, v ≈ 0.41`, `11.6%` of kills, `10.9%` of loot) and **Engineer's Quarters** (`u ≈ 0.84, v ≈ 0.47`, `8.4%` of kills), with zero hardcoded landmark boxes in application code. Multiple outer sectors show high loot (`17–24` pickups) with `0–2` kills.
-- **Actionable recommendation & affected metrics:**
-  - Separate PvE bot-kiting telemetry from PvP balance evaluations (do not tune PvP cover or sniper lanes using solo-human lobbies), and on `GrandRift`, add secondary traversal incentives / bot encounters along the northern **Burnt Zone** and **Maintenance Bay** outer arcs to pull traffic out of the Mine Pit funnel.
-  - **Metrics impacted:** Map surface utilization (`active cells %`), POI encounter diversity, and playtest lobby-fill validation.
-- **Why a Level Designer should care:** Balancing cover, third-party angles, and spawn spacing based on solo-PvE data leads to miscalibrated PvP sightlines, while GrandRift's outer POIs risk becoming wasted level art if 42% of action collapses into Mine Pit and Engineer's Quarters.
+  - **Solo-human lobby composition:** Out of `796` matches, **`779` (`97.86%`) have exactly 1 human**, `16` (`2.01%`) are bot-only, and only **`1` (`0.13%`) has 2 humans**. Combat is **`99.8%` PvE** (`2,415 BotKill`, `700 BotKilled`, vs. `3` anomalous same-actor `Kill`/`Killed` pairs).
+  - **GrandRift POI concentration (`n = 59`, small-sample caveat):** `42.1%` of GrandRift kills (`80 / 190`, `3.22` kills/match) fall inside the top 5 macro-sectors, led by minimap-labeled **Mine Pit** (`u ≈ 0.47, v ≈ 0.41`, `11.6%` of kills, `10.9%` of loot) and **Engineer's Quarters** (`u ≈ 0.84, v ≈ 0.47`, `8.4%` of kills). *(Note: raw `11.6%` grid coverage on GrandRift vs `30.0%` on AmbroseValley tracks sample size `n = 59` vs `566` — random 59-match Ambrose samples also cover `~10.9%` — so only POI concentration and lobby composition are actionable here.)*
+- **Actionable items:**
+  - Exclude solo-human PvE telemetry when tuning PvP cover/sniper sightlines; run dedicated multi-squad playtests before adjusting sightline balance, and add bot/loot pull along GrandRift's northern **Burnt Zone** & **Maintenance Bay** outer arcs.
+- **Metrics affected (Baseline → Target):**
+  - **Multi-human lobby share in playtest telemetry:** `0.13%` → **`>50%`** for PvP balance passes.
+  - **GrandRift top-5 sector kill concentration:** `42.1%` → **`<30%`** as outer POIs gain encounters.
+- **Why a Level Designer should care:** Calibrating PvP cover and spawn spacing from solo-PvE bot-kiting telemetry misleads sightline design, and over-concentrating action in 2 POIs leaves outer GrandRift geometry under-contested.

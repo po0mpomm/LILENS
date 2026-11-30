@@ -87,7 +87,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 {activeMap.toUpperCase()} — LEVEL DESIGN AUDIT
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: '#94a3b8' }}>
-                AUTOMATED SPATIAL TELEMETRY SCORECARD
+                COMPOSITE HEURISTIC SCORECARD (0-TRAFFIC INCLUDES WATER/WALLS)
               </div>
             </div>
           </div>

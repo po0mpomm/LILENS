@@ -234,7 +234,13 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
             whiteSpace: 'nowrap',
           }}
         >
-          <strong style={{ color: '#2dd4bf' }}>360° BVH SIGHTLINE</strong>
+          <strong
+            style={{ color: '#2dd4bf' }}
+            title="Computed over 256×256 telemetry-reconstructed terrain relief (excludes unmodeled buildings/walls)"
+          >
+            360° TERRAIN SIGHTLINE
+          </strong>
+          <span style={{ color: '#64748b', fontSize: 10 }}>RELIEF ONLY</span>
           <span>
             EXPOSURE <strong style={{ color: '#d1ff00' }}>{sightlineStats.exposurePct.toFixed(0)}%</strong>
           </span>
