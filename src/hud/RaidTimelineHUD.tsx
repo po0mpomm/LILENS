@@ -161,7 +161,7 @@ export const RaidTimelineHUD: React.FC<RaidTimelineHUDProps> = ({
             onClick={onToggleSwarm}
             title="Animate 40 real matches simultaneously across 3D terrain"
           >
-            {swarmActive ? `SWARM ${fmtTime(swarmT)} (${swarmMatchCount}M)` : 'SWARM FLOW'}
+            {swarmActive ? `ALL ${fmtTime(swarmT)} (${swarmMatchCount}M)` : 'ALL MATCHES'}
           </button>
         )}
         <button
@@ -183,10 +183,14 @@ export const RaidTimelineHUD: React.FC<RaidTimelineHUDProps> = ({
         }}
       >
         <span>
-          <strong style={{ color: '#f8fafc' }}>{kpis.matches}</strong> MATCHES
+          <strong style={{ color: kpis.matches < 100 ? '#f59e0b' : '#f8fafc' }}>
+            {kpis.matches}
+            {kpis.matches < 100 ? ' (LOW n)' : ''}
+          </strong>{' '}
+          MATCHES
         </span>
-        <span>
-          <strong style={{ color: '#ff3b5c' }}>{kpis.kills}</strong> KILLS
+        <span title="99.8% of logged kills across the dataset are PvE (BotKill)">
+          <strong style={{ color: '#ff3b5c' }}>{kpis.kills}</strong> KILLS (PvE)
         </span>
         <span>
           <strong style={{ color: '#ff7a2f' }}>{kpis.deaths}</strong> DEATHS

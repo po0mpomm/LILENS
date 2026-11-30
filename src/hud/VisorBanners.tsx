@@ -329,10 +329,10 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
 
       {is3d && activeEvent && !pillarBreakdown && !sightlineStats && !stormSimStats && (() => {
         const label =
-          activeEvent.code === 'K' ? 'KILL' :
-          activeEvent.code === 'BK' ? 'BOT KILL' :
-          activeEvent.code === 'D' ? 'DEATH' :
-          activeEvent.code === 'BD' ? 'BOT DEATH' :
+          activeEvent.code === 'K' ? 'PvP KILL' :
+          activeEvent.code === 'BK' ? 'PvE BOT KILL' :
+          activeEvent.code === 'D' ? 'PvP DEATH' :
+          activeEvent.code === 'BD' ? 'PvE BOT DEATH' :
           activeEvent.code === 'S' ? 'STORM DEATH' : 'LOOT';
         const mins = Math.floor(activeEvent.t / 60);
         const secs = String(activeEvent.t % 60).padStart(2, '0');

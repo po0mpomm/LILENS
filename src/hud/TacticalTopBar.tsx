@@ -178,7 +178,7 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
             className={`visor-btn ${activeTool === 'ruler' ? 'active' : ''}`}
             onClick={() => onSetTool('ruler')}
           >
-            {is3d ? 'LASER LOS' : 'RULER'}
+            {is3d ? 'MEASURE' : 'RULER'}
           </button>
           {is3d && (
             <>
@@ -208,7 +208,7 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
             className={`visor-btn ${matchesOpen ? 'active-cyan' : ''}`}
             onClick={onToggleMatches}
           >
-            VAULT
+            MATCHES
           </button>
           <button
             type="button"

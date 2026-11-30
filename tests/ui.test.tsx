@@ -112,7 +112,7 @@ describe('3D Diegetic Visor HUD Integration', () => {
     );
     expect(topHtml).toContain('LILA BLACK // 3D');
     expect(topHtml).toContain('FPP');
-    expect(topHtml).toContain('LASER LOS');
+    expect(topHtml).toContain('MEASURE');
     expect(topHtml).toContain('045°');
 
     const timelineHtml = renderToStaticMarkup(
@@ -248,7 +248,7 @@ describe('3D Diegetic Visor HUD Integration', () => {
     expect(elevHtml).toContain('#ff3b5c');
 
     expect(WebGLErrorBoundary.getDerivedStateFromError()).toEqual({ hasError: true });
-    const boundary = new WebGLErrorBoundary({ children: null, onFallback2D: () => {} });
+    const boundary = new WebGLErrorBoundary({ children: null, onFallback2D: () => { } });
     boundary.state = { hasError: true };
     const fallbackHtml = renderToStaticMarkup(boundary.render() as React.ReactElement);
     expect(fallbackHtml).toContain('3D WEBGL UNAVAILABLE ON THIS DEVICE');

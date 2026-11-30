@@ -6,6 +6,8 @@ All findings below were discovered using the LILA Visualizer and verified direct
 
 ## Insight 1: Late-Game (`t ≥ 650s`) Storm Mortality Is `2.65×` Higher on Lockdown (`45.9%`) Than AmbroseValley (`17.3%`)
 
+- **Verify live in tool:** [Open Lockdown Storm Heatmap (`n=171`)](https://lilens.vercel.app/?map=Lockdown&layer=storm)
+
 - **What caught our eye:** In Explore mode, `Lockdown` had the exact same raw storm death count (`17`) as `AmbroseValley` (`17`), despite having less than one-third as many matches (`171` vs `566`).
 - **Proof in the data:**
   - **Overall rate:** `Lockdown` = `17 / 171` (**9.94%**) vs. `AmbroseValley` = `17 / 566` (**3.00%**, Fisher exact $p \approx 0.0005$; `GrandRift` = `5 / 59`, **8.47%**, smaller sample).
@@ -22,6 +24,8 @@ All findings below were discovered using the LILA Visualizer and verified direct
 
 ## Insight 2: AmbroseValley Combines a Central Kill Corridor (`21.3%`) With Spawn-Adjacent Early Safe Looting (`102` Visits, `65s` Median)
 
+- **Verify live in tool:** [Open AmbroseValley Loot vs. Kill (`n=566`)](https://lilens.vercel.app/?map=AmbroseValley&layer=loot)
+
 - **What caught our eye:** Comparing **Kill** and **Loot** heatmaps on `AmbroseValley` (`566` matches) showed heavy combat centered on the river/town crossings while the far-west compound sector `(1,9)` (`u ∈ [0.0625, 0.125), v ∈ [0.5625, 0.625)`) showed intense loot density (`474` pickups) and almost zero kills (`1`).
 - **Proof in the data:**
   - **Central river/town corridor:** The top 3 adjacent central 16×16 sectors — `(6,7)`, `(6,8)`, and `(8,7)` (`u ∈ [0.375, 0.5625]`, `v ∈ [0.4375, 0.5625]`) — hold **`377 / 1,774` kills (`21.3%`)**.
@@ -35,15 +39,16 @@ All findings below were discovered using the LILA Visualizer and verified direct
 
 ---
 
-## Insight 3: Telemetry Exports 1 Human File & Median `0` Bot Files Per Match (Blocking PvP Analysis), While Lockdown Paces Slower Than AmbroseValley
+## Insight 3: GrandRift Concentrates `42.1%` of Kills Into 5 Sectors (`Mine Pit` & `Engineer's Quarters`) While Outer POIs Go Quiet (`n = 59`, Low-Sample Caveat)
 
-- **What caught our eye:** Filtering the Match Vault showed `779 / 796` matches (`97.86%`) with `1` human and `744 / 796` (`93.5%`, median `0`) with `0` bot trajectory files — yet aggregate events contain **`2,415` `BotKill` events**, proving bots were active in-match even when their trajectory files were absent.
+- **Verify live in tool:** [Open GrandRift Kill Chokes (`n=59`, Low Sample)](https://lilens.vercel.app/?map=GrandRift&layer=kill)
+- **What caught our eye:** Filtering to `GrandRift` (`n = 59` matches) shows nearly half of all combat clustering inside just two minimap-labeled hubs while outer loot POIs (`Burnt Zone`, `Maintenance Bay`) see almost no combat.
 - **Proof in the data:**
-  - **Data-capture limitation:** `779` (`97.86%`) matches record 1 human trajectory file, `16` (`2.01%`) record 0 humans, `1` (`0.13%`) records 2 humans, and **`744` (`93.5%`, median `0`) record 0 bot files**, even though `2,415` `BotKill` and `700` `BotKilled` events occur (vs. `3` anomalous same-actor `Kill`/`Killed` pairs). Thus **this dataset reflects telemetry export scope (1 human per match + partial bot logging), not true lobby size**, so PvP sightlines cannot be evaluated here.
-  - **Cross-map pacing comparison:** `Lockdown` (`n = 171`) has longer median journeys (`448s` vs `362s` on `AmbroseValley`, `n = 566`), lower loot/match (`11.06` vs `15.88`), and slightly lower kills/match (`2.43` vs `3.13`). `GrandRift` (`n = 59`, small 5-day sample) averages `3.22` kills/match and `12.76` loot/match (`42.1%` of kills in top 5 sectors, though raw cell coverage `11.6%` tracks `n = 59` sample size).
+  - **POI concentration (`n = 59`, small 5-day sample):** `42.1%` of GrandRift kills (`80 / 190`, `3.22` kills/match) fall inside the top 5 macro-sectors, led by **Mine Pit** (`u ≈ 0.47, v ≈ 0.41`, `11.6%` of kills, `10.9%` of loot) and **Engineer's Quarters** (`u ≈ 0.84, v ≈ 0.47`, `8.4%` of kills). Multiple outer sectors record `17–24` loot pickups with only `0–2` kills.
+  - **Context & caveat:** Across the full corpus (`796` matches), `99.8%` of logged kills are PvE (`2,415 BotKill`, `700 BotKilled`), and `GrandRift`'s `n = 59` sample is `~10×` smaller than `AmbroseValley` (`n = 566`), so raw cell coverage (`11.6%`) tracks sample size rather than map emptiness.
 - **Actionable items:**
-  - Before using this pipeline for PvP cover or third-party timing audits, enable multi-actor match export (all human + bot trajectories per match) in telemetry capture, and collect `>150` matches on `GrandRift` before finalizing POI balance changes.
+  - Add patrolling bot squads or secondary traversal incentives along GrandRift's northern **Burnt Zone** and **Maintenance Bay** outer arcs to pull fights out of the `Mine Pit` funnel, and validate on `n > 150` matches.
 - **Metrics affected (Baseline → Target):**
-  - **Multi-human + full-bot match export coverage:** `0.13%` multi-human / `6.5%` bot-file matches → **`100%`** for PvP/AI sightline playtests.
-  - **Cross-map loot & combat pacing parity** (`Lockdown` `11.06` loot/match vs `AmbroseValley` `15.88`).
-- **Why a Level Designer should care:** Mistaking single-human telemetry capture for "solo lobbies" or comparing an `n = 59` map against an `n = 566` map leads to invalid PvP cover and spawn-spacing decisions.
+  - **GrandRift top-5 sector kill concentration:** `42.1%` (`80/190`) → **`<30%`** as outer POIs gain encounters.
+  - **Outer-POI encounter rate** (`0–2` kills per sector → parity with mid-map sectors).
+- **Why a Level Designer should care:** Over-concentrating action in 2 POIs turns outer level art into passive loot walks and creates predictable third-party funnels around `Mine Pit`.
