@@ -32,7 +32,7 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
   <img src="docs/assets/markers-hud.svg" alt="Tactical Marker & Actor Legend" width="100%" />
 </div>
 
-> **Colorblind-Safe &amp; Visually Distinct:** Every event category maps to a dedicated 3D beacon / 2D glyph and high-contrast hue (`◆` Crimson Kill · `◆` Orange Death · `◆` Violet Storm · `◆` Emerald Loot), cleanly separated from Human (`Cyan / Seafoam`) and Bot (`Amber`) trajectories.
+> **High-Contrast Tactical Grammar (Shape + Hue):** Every event category maps to a dedicated 3D crystal / 2D glyph (`×` Kill · `●` Death · `⚡` Storm · `◆` Loot) and high-contrast hue, cleanly separated from Human (`Cyan / Teal`) and Bot (`Amber`) trajectories. **PvP vs. PvE (`Kill`/`BotKill`, `Killed`/`BotKilled`)** are separated in hover/click inspection cards, `BOTS`/`0H`/`2+H` Vault filters, and the `HUM / BOT` 3D Split-Lens.
 
 ---
 
@@ -213,7 +213,7 @@ LILENS/
 │   ├── dsa/                 # PackedHilbertRTree, ClusterIndex, GaussianKDE, BinaryTimeline, VirtualList
 │   ├── render/              # High-DPI 2D Canvas renderers
 │   ├── components/          # 2D CanvasView & supporting components
-│   └── lib/                 # Dynamic UV/3D mapping, interpolation, 512px semantic KDE LUTs, URL sync
+│   └── lib/                 # Dynamic UV/3D mapping, interpolation, 256-stop semantic KDE LUTs, URL sync
 ├── tests/
 │   ├── core.test.ts         # Vitest DSA, 3D coordinate & heightfield math (12 tests)
 │   └── ui.test.tsx          # React UI & Visor HUD integration suite (2 tests)
