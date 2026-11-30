@@ -39,6 +39,10 @@ interface VisorBannersProps {
   chronicleBeats: ChronicleBeat[];
   hoverInfo: TerrainHoverInfo | null;
   matchesOpen: boolean;
+  inspectorOpen?: boolean;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onResetCamera?: () => void;
   onSetSplitU: (u: number) => void;
   onCloseSplit: () => void;
   onClearRuler: () => void;
@@ -73,6 +77,10 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
   chronicleBeats,
   hoverInfo,
   matchesOpen,
+  inspectorOpen = false,
+  onZoomIn,
+  onZoomOut,
+  onResetCamera,
   onSetSplitU,
   onCloseSplit,
   onClearRuler,
@@ -471,6 +479,55 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
           <strong style={{ color: '#2dd4bf' }}>{hoverInfo.rawY.toFixed(1)}u</strong>
           {activeTool === 'zone' && zoneCornerA && ' · CLICK 2ND CORNER'}
           {activeTool === 'ruler' && rulerCount === 1 && ' · CLICK 2ND POINT FOR LOS'}
+        </div>
+      )}
+
+      {is3d && onZoomIn && onZoomOut && (
+        <div
+          className="visor-glass visor-interactive"
+          style={{
+            position: 'fixed',
+            bottom: 18,
+            right: inspectorOpen ? 364 : 18,
+            padding: 4,
+            borderRadius: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            zIndex: 24,
+            transition: 'right 200ms ease',
+          }}
+          aria-label="3D Camera Zoom Controls"
+        >
+          <button
+            type="button"
+            className="visor-btn"
+            style={{ width: 30, height: 28, fontSize: 15, fontWeight: 700 }}
+            onClick={onZoomIn}
+            title="Zoom In"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="visor-btn"
+            style={{ width: 30, height: 28, fontSize: 15, fontWeight: 700 }}
+            onClick={onZoomOut}
+            title="Zoom Out"
+          >
+            −
+          </button>
+          {onResetCamera && (
+            <button
+              type="button"
+              className="visor-btn"
+              style={{ width: 30, height: 26, fontSize: 11 }}
+              onClick={onResetCamera}
+              title="Reset Camera"
+            >
+              ⌖
+            </button>
+          )}
         </div>
       )}
     </>

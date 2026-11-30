@@ -19,8 +19,6 @@ interface TacticalTopBarProps {
   onSetTool: (tool: CanvasTool) => void;
   onTopDownSnap: () => void;
   onResetCamera: () => void;
-  onZoomIn?: () => void;
-  onZoomOut?: () => void;
   onToggleMatches: () => void;
   onToggleLayers: () => void;
   onToggleDevHud: () => void;
@@ -55,8 +53,6 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
   onSetTool,
   onTopDownSnap,
   onResetCamera,
-  onZoomIn,
-  onZoomOut,
   onToggleMatches,
   onToggleLayers,
   onToggleDevHud,
@@ -291,16 +287,6 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
                   >
                     TOP-DOWN SNAP
                   </button>
-                  {onZoomIn && onZoomOut && (
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <button type="button" className="visor-btn" style={{ flex: 1 }} onClick={onZoomIn}>
-                        ZOOM +
-                      </button>
-                      <button type="button" className="visor-btn" style={{ flex: 1 }} onClick={onZoomOut}>
-                        ZOOM −
-                      </button>
-                    </div>
-                  )}
                 </>
               )}
               <button

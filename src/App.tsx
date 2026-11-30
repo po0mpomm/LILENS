@@ -438,8 +438,6 @@ function UnifiedShell() {
               setCameraMode('orbit');
               setResetCamSignal((s) => s + 1);
             }}
-            onZoomIn={() => setZoomSignal((z) => ({ dir: 1, seq: (z?.seq ?? 0) + 1 }))}
-            onZoomOut={() => setZoomSignal((z) => ({ dir: -1, seq: (z?.seq ?? 0) + 1 }))}
             onToggleMatches={() => setMatchesOpen((o) => !o)}
             onToggleLayers={() => setInspectorOpen((o) => !o)}
             onToggleDevHud={() => setDevHudOpen((o) => !o)}
@@ -580,6 +578,13 @@ function UnifiedShell() {
           chronicleBeats={chronicleBeats}
           hoverInfo={hoverInfo}
           matchesOpen={matchesOpen}
+          inspectorOpen={inspectorOpen}
+          onZoomIn={() => setZoomSignal((z) => ({ dir: 1, seq: (z?.seq ?? 0) + 1 }))}
+          onZoomOut={() => setZoomSignal((z) => ({ dir: -1, seq: (z?.seq ?? 0) + 1 }))}
+          onResetCamera={() => {
+            setCameraMode('orbit');
+            setResetCamSignal((s) => s + 1);
+          }}
           onSetSplitU={setSplitU}
           onCloseSplit={() => setSplitMode('off')}
           onClearRuler={() => setRulerPoints([])}
