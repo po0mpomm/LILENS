@@ -483,7 +483,6 @@ function UnifiedShell() {
             onQuickFilter={(filter) => dispatch({ type: 'SET_QUICK_FILTER', filter })}
             onSelectMatch={(matchId) => {
               dispatch({ type: 'SELECT_MATCH', matchId });
-              setMatchesOpen(false);
             }}
           />
         )}
