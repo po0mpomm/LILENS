@@ -438,6 +438,7 @@ function UnifiedShell() {
             onSetMode={(m) => {
               dispatch({ type: 'SET_MODE', mode: m });
               if (m === 'explore' && cameraMode === 'pov') setCameraMode('orbit');
+              if (m === 'match' && !state.matchId) setMatchesOpen(true);
             }}
             onSetCameraMode={setCameraMode}
             onSetTool={handleSetTool}
