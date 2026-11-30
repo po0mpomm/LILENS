@@ -104,7 +104,7 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
         <div className="visor-fpp-reticle" aria-hidden="true" />
       )}
 
-      {is3d && splitMode !== 'off' && (
+      {splitMode !== 'off' && (
         <div
           className="visor-glass visor-interactive"
           style={{

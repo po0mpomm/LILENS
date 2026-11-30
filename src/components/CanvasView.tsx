@@ -35,11 +35,13 @@ import { useAppState } from '../state';
 import {
   AggregateEvent,
   HeatmapData,
+  HeatmapLayer,
   HitMarker,
   HitPlayer,
   MapInfo,
   MatchData,
   PlayerData,
+  SplitMode3D,
   ZoneRect,
 } from '../types';
 
@@ -65,6 +67,9 @@ interface CanvasViewProps {
   activeMatch: MatchData | null;
   maxDur: number;
   loadingData: boolean;
+  splitMode?: SplitMode3D;
+  splitU?: number;
+  inspectorOpen?: boolean;
 }
 
 export function CanvasView({
@@ -78,6 +83,9 @@ export function CanvasView({
   activeMatch,
   maxDur,
   loadingData,
+  splitMode = 'off',
+  splitU = 0.5,
+  inspectorOpen = false,
 }: CanvasViewProps) {
   const { state, dispatch } = useAppState();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -187,48 +195,46 @@ export function CanvasView({
     return new PackedHilbertRTree(coords, 16);
   }, [aggEvents]);
 
-  const heatCanvas = useMemo(() => {
-    if (state.heatmap === 'off' || !mapInfo) return null;
-
+  const buildSideHeatCanvas = (
+    layer: HeatmapLayer,
+    actorSplit: 'human' | 'bot' | 'both',
+    timeRange: [number, number],
+    heatFiles: HeatmapData[]
+  ): HTMLCanvasElement | null => {
+    if (layer === 'off' || !mapInfo) return null;
     let grid: Float32Array;
     if (state.mode === 'match' && activeMatch) {
       grid = buildMatchGrid(
         activeMatch.players,
-        state.heatmap,
+        layer,
         state.showDuplicates,
         state.actors,
-        state.heatmapOpts.actorSplit
+        actorSplit
       );
     } else {
-      const [tMin, tMax] = state.exploreTimeRange;
+      const [tMin, tMax] = timeRange;
       const phaseNarrowed = tMin > 0 || tMax < maxDur;
-
-      if (state.heatmap === 'traffic') {
-        const split = state.heatmapOpts.actorSplit;
+      if (layer === 'traffic') {
         const useTimed =
-          phaseNarrowed && heatmaps.every((hm) => hm.traffic_human_t && hm.traffic_bot_t);
+          phaseNarrowed && heatFiles.every((hm) => hm.traffic_human_t && hm.traffic_bot_t);
         if (useTimed) {
           const timedArrays: [number, number, number][][] = [];
-          for (const hm of heatmaps) {
-            if (
-              state.actors.humans &&
-              (split === 'both' || split === 'human') &&
-              hm.traffic_human_t
-            ) {
+          for (const hm of heatFiles) {
+            if (state.actors.humans && (actorSplit === 'both' || actorSplit === 'human') && hm.traffic_human_t) {
               timedArrays.push(hm.traffic_human_t);
             }
-            if (state.actors.bots && (split === 'both' || split === 'bot') && hm.traffic_bot_t) {
+            if (state.actors.bots && (actorSplit === 'both' || actorSplit === 'bot') && hm.traffic_bot_t) {
               timedArrays.push(hm.traffic_bot_t);
             }
           }
-          grid = sumTimedTrafficGrids(timedArrays, state.exploreTimeRange);
+          grid = sumTimedTrafficGrids(timedArrays, timeRange);
         } else {
           const sparseArrays: [number, number][][] = [];
-          for (const hm of heatmaps) {
-            if (state.actors.humans && (split === 'both' || split === 'human')) {
+          for (const hm of heatFiles) {
+            if (state.actors.humans && (actorSplit === 'both' || actorSplit === 'human')) {
               sparseArrays.push(hm.traffic_human);
             }
-            if (state.actors.bots && (split === 'both' || split === 'bot')) {
+            if (state.actors.bots && (actorSplit === 'both' || actorSplit === 'bot')) {
               sparseArrays.push(hm.traffic_bot);
             }
           }
@@ -237,27 +243,75 @@ export function CanvasView({
       } else if (phaseNarrowed || state.showDuplicates || allowedMatchIds !== null) {
         grid = buildExploreGridFromEvents(
           aggEvents,
-          state.heatmap,
-          state.exploreTimeRange,
+          layer,
+          timeRange,
           state.showDuplicates,
           state.actors,
           allowedMatchIds
         );
       } else {
         const sparseArrays: [number, number][][] = [];
-        for (const hm of heatmaps) sparseArrays.push(hm[state.heatmap]);
+        for (const hm of heatFiles) sparseArrays.push(hm[layer]);
         grid = sumGrids(sparseArrays);
       }
     }
-
     return renderHeatmapCanvas(
       grid,
       mapInfo.w / mapInfo.h,
       state.heatmapOpts.radius,
       state.heatmapOpts.opacity,
-      state.heatmap
+      layer
     );
+  };
+
+  const heatCanvas = useMemo(() => {
+    const layerA: HeatmapLayer =
+      splitMode === 'risk'
+        ? 'kill'
+        : splitMode === 'phase' || splitMode === 'actors'
+          ? 'traffic'
+          : splitMode !== 'off' && state.heatmap === 'off'
+            ? 'traffic'
+            : state.heatmap;
+    const actorA = splitMode === 'actors' ? 'human' : state.heatmapOpts.actorSplit;
+    const rangeA: [number, number] =
+      splitMode === 'phase' ? [0, 180] : state.exploreTimeRange;
+    const sourceA = splitMode === 'dates' && heatmaps.length > 0 ? [heatmaps[0]] : heatmaps;
+    return buildSideHeatCanvas(layerA, actorA, rangeA, sourceA);
   }, [
+    splitMode,
+    state.heatmap,
+    state.heatmapOpts.radius,
+    state.heatmapOpts.opacity,
+    state.heatmapOpts.actorSplit,
+    state.mode,
+    state.actors,
+    state.showDuplicates,
+    state.exploreTimeRange,
+    maxDur,
+    allowedMatchIds,
+    aggEvents,
+    heatmaps,
+    activeMatch,
+    mapInfo,
+  ]);
+
+  const heatCanvasB = useMemo(() => {
+    if (splitMode === 'off') return null;
+    const layerB: HeatmapLayer =
+      splitMode === 'risk' || splitMode === 'phase' || splitMode === 'actors'
+        ? 'traffic'
+        : state.heatmap === 'off'
+          ? 'traffic'
+          : state.heatmap;
+    const actorB = splitMode === 'actors' ? 'bot' : state.heatmapOpts.actorSplit;
+    const rangeB: [number, number] =
+      splitMode === 'phase' ? [180, Math.max(maxDur, 99999)] : state.exploreTimeRange;
+    const sourceB =
+      splitMode === 'dates' && heatmaps.length > 0 ? [heatmaps[heatmaps.length - 1]] : heatmaps;
+    return buildSideHeatCanvas(layerB, actorB, rangeB, sourceB);
+  }, [
+    splitMode,
     state.heatmap,
     state.heatmapOpts.radius,
     state.heatmapOpts.opacity,
@@ -309,7 +363,33 @@ export function CanvasView({
       state.showGrid,
       state.projection
     );
-    renderHeatmapLayer(ctx, heatCanvas, fit, zoom, panX, panY, state.projection);
+    if (splitMode !== 'off' && heatCanvasB) {
+      const splitX = uvToScreen(splitU, 0.5, fit, zoom, panX, panY, state.projection).sx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, splitX, size.h);
+      ctx.clip();
+      renderHeatmapLayer(ctx, heatCanvas, fit, zoom, panX, panY, state.projection);
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(splitX, 0, Math.max(0, size.w - splitX), size.h);
+      ctx.clip();
+      renderHeatmapLayer(ctx, heatCanvasB, fit, zoom, panX, panY, state.projection);
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = '#d1ff00';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(splitX, 0);
+      ctx.lineTo(splitX, size.h);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      renderHeatmapLayer(ctx, heatCanvas, fit, zoom, panX, panY, state.projection);
+    }
   }, [
     bgCanvasRef,
     mapImg,
@@ -318,6 +398,9 @@ export function CanvasView({
     size.h,
     fit,
     heatCanvas,
+    heatCanvasB,
+    splitMode,
+    splitU,
     state.view,
     state.mapDim,
     state.showGrid,
@@ -843,7 +926,10 @@ export function CanvasView({
         )}
       </div>
 
-      <div className={`canvas-hud-bottom-right ${state.rightOpen ? '' : 'right-collapsed'}`}>
+      <div
+        className={`canvas-hud-bottom-right ${state.rightOpen ? '' : 'right-collapsed'}`}
+        style={{ right: inspectorOpen ? 364 : 18, transition: 'right 200ms ease' }}
+      >
         {scaleBar && (
           <div className="scale-bar-pill glass-island" title="World scale at current zoom">
             <span>{scaleBar.units}u</span>

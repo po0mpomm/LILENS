@@ -186,6 +186,7 @@ export const MatchesDrawer: React.FC<MatchesDrawerProps> = ({
 
 interface InspectorDrawerProps {
   open: boolean;
+  dimension?: '2d' | '3d';
   heatmap: HeatmapLayer;
   coverageMode: boolean;
   volumetricPillars: boolean;
@@ -226,6 +227,7 @@ interface InspectorDrawerProps {
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   open,
+  dimension = '3d',
   heatmap,
   coverageMode,
   volumetricPillars,
@@ -305,9 +307,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
           <div style={{ fontSize: 10, color: '#64748b', fontFamily: 'var(--font-mono)' }}>
-            3D WORLD LAYERS
+            3D WORLD LAYERS {dimension === '2d' ? '(3D ONLY)' : ''}
           </div>
           {[
             ['3D Volumetric Pillars', volumetricPillars, onToggleVolumetric],
@@ -390,9 +398,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
 
           {onSetSplitMode && (
-            <div style={{ marginTop: 6 }}>
+            <div style={{ marginTop: 6, pointerEvents: 'auto', opacity: 1 }}>
               <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>
-                3D SPLIT-SCREEN WIPE LENS
+                SPLIT-SCREEN WIPE LENS (2D + 3D)
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
                 {(

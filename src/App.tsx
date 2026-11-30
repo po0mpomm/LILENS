@@ -346,6 +346,9 @@ function UnifiedShell() {
           activeMatch={activeMatch}
           maxDur={indexData?.maxDur ?? 900}
           loadingData={loadingData}
+          splitMode={splitMode}
+          splitU={splitU}
+          inspectorOpen={inspectorOpen}
         />
       </div>
 
@@ -487,6 +490,7 @@ function UnifiedShell() {
 
         <InspectorDrawer
           open={inspectorOpen}
+          dimension={dimension}
           heatmap={state.heatmap}
           coverageMode={coverageMode}
           volumetricPillars={volumetricPillars}
