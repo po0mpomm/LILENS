@@ -244,7 +244,9 @@ function UnifiedShell() {
   );
 
   const handleSetTool = useCallback(
-    (tool: CanvasTool) => {
+    (requested: CanvasTool) => {
+      const tool: CanvasTool =
+        requested !== 'pan' && state.activeTool === requested ? 'pan' : requested;
       dispatch({ type: 'SET_TOOL', tool });
       setZoneCornerA(null);
       setHoveredPillar(null);
@@ -253,7 +255,10 @@ function UnifiedShell() {
       setSelectedEvent(null);
       if (tool !== 'ruler') setRulerPoints([]);
       if (tool !== 'sightline') setSightlineOrigin(null);
-      if (tool !== 'storm') setStormSimCenter(null);
+      if (tool !== 'storm') {
+        setStormSimCenter(null);
+        setStormDome(false);
+      }
 
       if (tool === 'storm') {
         setStormSimCenter(state.map === 'Lockdown' ? [0.72, 0.74] : [0.5, 0.5]);
@@ -264,7 +269,7 @@ function UnifiedShell() {
         setSightlineOrigin({ u: 0.5, v: 0.5, worldX: 0, worldY: wy, worldZ: 0, rawY });
       }
     },
-    [dispatch, state.map, mapInfo, terrainData, verticalExag]
+    [dispatch, state.activeTool, state.map, mapInfo, terrainData, verticalExag]
   );
 
   const handleDropTelemetryFile = useCallback(
@@ -590,9 +595,16 @@ function UnifiedShell() {
           onSetSplitU={setSplitU}
           onCloseSplit={() => setSplitMode('off')}
           onClearRuler={() => setRulerPoints([])}
-          onClearSightline={() => setSightlineOrigin(null)}
+          onClearSightline={() => {
+            setSightlineOrigin(null);
+            dispatch({ type: 'SET_TOOL', tool: 'pan' });
+          }}
           onSetStormRadiusU={setStormSimRadiusU}
-          onClearStormSim={() => setStormSimCenter(null)}
+          onClearStormSim={() => {
+            setStormSimCenter(null);
+            setStormDome(false);
+            dispatch({ type: 'SET_TOOL', tool: 'pan' });
+          }}
           onInspectMatch={(matchId, t) => {
             dispatch({ type: 'SELECT_MATCH', matchId, t });
             setSelectedEvent(null);
