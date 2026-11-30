@@ -1,7 +1,7 @@
 import React from 'react';
 import * as THREE from 'three';
 import { MapHealthReport } from '../lib/mapHealthAudit';
-import { AppState, CameraMode3D, MapInfo, MatchData, TerrainData } from '../types';
+import { AppState, CameraMode3D, MapInfo, MatchData, SplitMode3D, TerrainData } from '../types';
 import { CameraRig } from './CameraRig';
 import { Event3DItem, EventBeacons3D } from './EventBeacons3D';
 import { Heatmap3DResult } from './heatmapTexture3D';
@@ -29,7 +29,7 @@ interface SceneWorld3DProps {
   heatmap3D: Heatmap3DResult | null;
   heatmap3DB: Heatmap3DResult | null;
   lightingMode: LightingPreset;
-  splitMode: 'off' | 'phase' | 'actors';
+  splitMode: SplitMode3D;
   splitU: number;
   coverageMode: boolean;
   volumetricPillars: boolean;

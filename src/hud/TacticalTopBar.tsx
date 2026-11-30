@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CameraMode3D, CanvasTool, MapId, MapInfo, Mode } from '../types';
 
 interface TacticalTopBarProps {
@@ -67,6 +67,7 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
   onOpenCmdK,
   copiedLink,
 }) => {
+  const [moreOpen, setMoreOpen] = useState(false);
   const is3d = dimension === '3d';
   return (
     <header className="visor-topbar visor-glass visor-interactive">
@@ -154,29 +155,6 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
           >
             FPP
           </button>
-          <button
-            type="button"
-            className={`visor-btn ${cameraMode === 'flythrough' ? 'active-cyan' : ''}`}
-            onClick={() => onSetCameraMode('flythrough')}
-          >
-            FLYTHROUGH
-          </button>
-        </div>
-
-        <div className="visor-pill-group">
-          {onZoomIn && (
-            <button type="button" className="visor-btn" onClick={onZoomIn} title="Zoom In">
-              +
-            </button>
-          )}
-          {onZoomOut && (
-            <button type="button" className="visor-btn" onClick={onZoomOut} title="Zoom Out">
-              −
-            </button>
-          )}
-          <button type="button" className="visor-btn" onClick={onTopDownSnap} title="Top-Down Snap">
-            TOP
-          </button>
           <button type="button" className="visor-btn" onClick={onResetCamera} title="Reset Camera">
             RESET
           </button>
@@ -212,7 +190,7 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
                 type="button"
                 className={`visor-btn ${activeTool === 'sightline' ? 'active' : ''}`}
                 onClick={() => onSetTool('sightline')}
-                title="360° BVH Sniper Sightline & Cover Isovist Lab"
+                title="360° Terrain-Relief Sightline Lab"
               >
                 SIGHTLINE
               </button>
@@ -248,21 +226,11 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
               type="button"
               className={`visor-btn ${auditOpen ? 'active-cyan' : ''}`}
               onClick={onOpenAudit}
-              title="Automated Map Health Scorecard & .nakama-0 Parquet Dropzone"
+              title="Composite Telemetry Scorecard & .nakama-0 Parquet Dropzone"
             >
               AUDIT
             </button>
           )}
-          <button
-            type="button"
-            className={`visor-btn ${devHudOpen ? 'active-cyan' : ''}`}
-            onClick={onToggleDevHud}
-          >
-            DEV
-          </button>
-        </div>
-
-        <div className="visor-pill-group">
           {onOpenCmdK && (
             <button
               type="button"
@@ -274,20 +242,102 @@ export const TacticalTopBar: React.FC<TacticalTopBarProps> = ({
               CMD+K
             </button>
           )}
-          {onSnapshot && (
-            <button type="button" className="visor-btn" onClick={onSnapshot} title="Export PNG Snapshot">
-              SNAP
-            </button>
-          )}
-          {onShareLink && (
-            <button
-              type="button"
-              className={`visor-btn ${copiedLink ? 'active-cyan' : ''}`}
-              onClick={onShareLink}
-              title="Copy Shareable Deep-Link URL"
+        </div>
+
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className={`visor-btn ${moreOpen || devHudOpen ? 'active-cyan' : ''}`}
+            onClick={() => setMoreOpen((o) => !o)}
+            title="Camera & Utility Tools"
+          >
+            MORE ▾
+          </button>
+          {moreOpen && (
+            <div
+              className="visor-glass visor-interactive"
+              style={{
+                position: 'absolute',
+                top: 34,
+                right: 0,
+                padding: 6,
+                borderRadius: 4,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                minWidth: 148,
+                zIndex: 40,
+              }}
             >
-              {copiedLink ? 'COPIED' : 'SHARE'}
-            </button>
+              {is3d && (
+                <>
+                  <button
+                    type="button"
+                    className={`visor-btn ${cameraMode === 'flythrough' ? 'active-cyan' : ''}`}
+                    onClick={() => {
+                      onSetCameraMode('flythrough');
+                      setMoreOpen(false);
+                    }}
+                  >
+                    FLYTHROUGH CAM
+                  </button>
+                  <button
+                    type="button"
+                    className="visor-btn"
+                    onClick={() => {
+                      onTopDownSnap();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    TOP-DOWN SNAP
+                  </button>
+                  {onZoomIn && onZoomOut && (
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button type="button" className="visor-btn" style={{ flex: 1 }} onClick={onZoomIn}>
+                        ZOOM +
+                      </button>
+                      <button type="button" className="visor-btn" style={{ flex: 1 }} onClick={onZoomOut}>
+                        ZOOM −
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              <button
+                type="button"
+                className={`visor-btn ${devHudOpen ? 'active-cyan' : ''}`}
+                onClick={() => {
+                  onToggleDevHud();
+                  setMoreOpen(false);
+                }}
+              >
+                DEV TELEMETRY
+              </button>
+              {onSnapshot && (
+                <button
+                  type="button"
+                  className="visor-btn"
+                  onClick={() => {
+                    onSnapshot();
+                    setMoreOpen(false);
+                  }}
+                >
+                  EXPORT PNG
+                </button>
+              )}
+              {onShareLink && (
+                <button
+                  type="button"
+                  className={`visor-btn ${copiedLink ? 'active-cyan' : ''}`}
+                  onClick={() => {
+                    onShareLink();
+                    setMoreOpen(false);
+                  }}
+                >
+                  {copiedLink ? 'COPIED URL ✓' : 'COPY SHARE URL'}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

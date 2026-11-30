@@ -23,7 +23,7 @@ import { TerrainHoverInfo } from './scene/TerrainMesh';
 import { PillarHoverInfo } from './scene/VolumetricHeatmap';
 import { LightingPreset } from './scene/WorldCanvas';
 import { sanitizeToolForDimension, StateProvider, useAppState } from './state';
-import { CameraMode3D, CanvasTool } from './types';
+import { CameraMode3D, CanvasTool, SplitMode3D } from './types';
 
 function UnifiedShell() {
   const { state, dispatch } = useAppState();
@@ -65,7 +65,7 @@ function UnifiedShell() {
   const [showKillArcs, setShowKillArcs] = useState(true);
   const [verticalExag, setVerticalExag] = useState(1.6);
   const [lightingMode, setLightingMode] = useState<LightingPreset>('overcast');
-  const [splitMode, setSplitMode] = useState<'off' | 'phase' | 'actors'>('off');
+  const [splitMode, setSplitMode] = useState<SplitMode3D>('off');
   const [splitU, setSplitU] = useState(0.5);
 
   const [hoverInfo, setHoverInfo] = useState<TerrainHoverInfo | null>(null);
@@ -556,6 +556,11 @@ function UnifiedShell() {
           heatmap={state.heatmap}
           splitMode={splitMode}
           splitU={splitU}
+          splitDateLabels={
+            heatmaps.length > 0
+              ? [heatmaps[0].day.slice(5), heatmaps[heatmaps.length - 1].day.slice(5)]
+              : undefined
+          }
           zoneCornerA={zoneCornerA}
           rulerCount={rulerPoints.length}
           rulerStats={rulerStats}

@@ -18,6 +18,7 @@ import {
   HeatmapData,
   IndexData,
   MatchData,
+  SplitMode3D,
   TerrainData,
 } from '../types';
 
@@ -26,7 +27,7 @@ export function useTelemetryStore(
   dispatch: React.Dispatch<Action>,
   opts: {
     coverageMode: boolean;
-    splitMode: 'off' | 'phase' | 'actors';
+    splitMode: SplitMode3D;
     swarmActive: boolean;
     showExfils: boolean;
     auditOpen: boolean;
@@ -278,9 +279,15 @@ export function useTelemetryStore(
     const rangeA: [number, number] =
       opts.splitMode === 'phase' ? [0, 180] : state.exploreTimeRange;
     const layerA =
-      opts.splitMode !== 'off' && state.heatmap === 'off' ? 'traffic' : state.heatmap;
+      opts.splitMode === 'risk'
+        ? 'kill'
+        : opts.splitMode !== 'off' && state.heatmap === 'off'
+          ? 'traffic'
+          : state.heatmap;
+    const sourceA =
+      opts.splitMode === 'dates' && heatmaps.length > 0 ? [heatmaps[0]] : heatmaps;
     return buildHeatmap3D(
-      heatmaps,
+      sourceA,
       layerA,
       actorA,
       state.heatmapOpts.radius,
@@ -299,11 +306,20 @@ export function useTelemetryStore(
 
   const heatmap3DB = useMemo(() => {
     if (opts.splitMode === 'off') return null;
-    const layerB = state.heatmap === 'off' ? 'traffic' : state.heatmap;
+    const layerB =
+      opts.splitMode === 'risk'
+        ? 'traffic'
+        : state.heatmap === 'off'
+          ? 'traffic'
+          : state.heatmap;
     const actorB = opts.splitMode === 'actors' ? 'bot' : state.heatmapOpts.actorSplit;
     const rangeB: [number, number] =
       opts.splitMode === 'phase' ? [180, 99999] : state.exploreTimeRange;
-    return buildHeatmap3D(heatmaps, layerB, actorB, state.heatmapOpts.radius, rangeB, false);
+    const sourceB =
+      opts.splitMode === 'dates' && heatmaps.length > 0
+        ? [heatmaps[heatmaps.length - 1]]
+        : heatmaps;
+    return buildHeatmap3D(sourceB, layerB, actorB, state.heatmapOpts.radius, rangeB, false);
   }, [
     heatmaps,
     state.heatmap,

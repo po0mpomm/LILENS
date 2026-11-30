@@ -9,6 +9,7 @@ import {
   MatchData,
   MatchMeta,
   MatchQuickFilter,
+  SplitMode3D,
   ZoneRect,
 } from '../types';
 
@@ -183,7 +184,7 @@ interface InspectorDrawerProps {
   showKillArcs: boolean;
   verticalExag: number;
   lightingMode?: LightingPreset;
-  splitMode?: 'off' | 'phase' | 'actors';
+  splitMode?: SplitMode3D;
   zoneRect: ZoneRect | null;
   zoneStats: {
     matches: number;
@@ -205,7 +206,7 @@ interface InspectorDrawerProps {
   onToggleKillArcs: () => void;
   onSetVerticalExag: (v: number) => void;
   onSetLightingMode?: (m: LightingPreset) => void;
-  onSetSplitMode?: (m: 'off' | 'phase' | 'actors') => void;
+  onSetSplitMode?: (m: SplitMode3D) => void;
   onClearZone: () => void;
   onInspectMatch: (id: string) => void;
   onClearRuler: () => void;
@@ -382,13 +383,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <div style={{ fontSize: 10, color: '#64748b', marginBottom: 4, fontFamily: 'var(--font-mono)' }}>
                 3D SPLIT-SCREEN WIPE LENS
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4 }}>
                 {(
                   [
                     ['off', 'OFF'],
+                    ['risk', 'KILLS / TRAFFIC'],
+                    ['dates', 'DAY A / DAY B'],
                     ['phase', '0-3M / 3M+'],
                     ['actors', 'HUM / BOT'],
-                  ] as ['off' | 'phase' | 'actors', string][]
+                  ] as [SplitMode3D, string][]
                 ).map(([id, label]) => (
                   <button
                     key={id}

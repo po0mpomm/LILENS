@@ -5,7 +5,7 @@ import { SightlineStats } from '../scene/SightlineIsovist3D';
 import { Ruler3DStats } from '../scene/SpatialTools3D';
 import { TerrainHoverInfo } from '../scene/TerrainMesh';
 import { PillarHoverInfo } from '../scene/VolumetricHeatmap';
-import { CameraMode3D, CanvasTool, HeatmapLayer, Mode } from '../types';
+import { CameraMode3D, CanvasTool, HeatmapLayer, Mode, SplitMode3D } from '../types';
 import { ElevationProfileSVG } from './ElevationProfileSVG';
 
 interface VisorBannersProps {
@@ -14,8 +14,9 @@ interface VisorBannersProps {
   cameraMode: CameraMode3D;
   activeTool: CanvasTool;
   heatmap: HeatmapLayer;
-  splitMode: 'off' | 'phase' | 'actors';
+  splitMode: SplitMode3D;
   splitU: number;
+  splitDateLabels?: [string, string];
   zoneCornerA: [number, number] | null;
   rulerCount: number;
   rulerStats: Ruler3DStats | null;
@@ -58,6 +59,7 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
   heatmap,
   splitMode,
   splitU,
+  splitDateLabels,
   zoneCornerA,
   rulerCount,
   rulerStats,
@@ -111,7 +113,13 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
           }}
         >
           <strong style={{ color: '#2dd4bf' }}>
-            {splitMode === 'phase' ? 'EARLY 0-3M' : 'HUMANS'}
+            {splitMode === 'phase'
+              ? 'EARLY 0-3M'
+              : splitMode === 'risk'
+                ? 'KILLS'
+                : splitMode === 'dates'
+                  ? (splitDateLabels?.[0] ?? 'DAY A')
+                  : 'HUMANS'}
           </strong>
           <input
             type="range"
@@ -124,7 +132,13 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
             style={{ width: 130, accentColor: '#d1ff00' }}
           />
           <strong style={{ color: '#f59e0b' }}>
-            {splitMode === 'phase' ? 'LATE 3M+' : 'BOTS'}
+            {splitMode === 'phase'
+              ? 'LATE 3M+'
+              : splitMode === 'risk'
+                ? 'TRAFFIC'
+                : splitMode === 'dates'
+                  ? (splitDateLabels?.[1] ?? 'DAY B')
+                  : 'BOTS'}
           </strong>
           <button type="button" className="visor-btn" onClick={onCloseSplit}>
             ✕
