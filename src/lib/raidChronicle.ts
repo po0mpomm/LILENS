@@ -102,7 +102,7 @@ export function buildRaidChronicle(match: MatchData, mapInfo: MapInfo): Chronicl
       u: last[1],
       v: last[2],
       tag: fmtT(last[0]),
-      label: `Extracted ${uvToSector(last[1], last[2])}`,
+      label: `Last Known · Survived ${uvToSector(last[1], last[2])}`,
       color: '#34d399',
     });
   }

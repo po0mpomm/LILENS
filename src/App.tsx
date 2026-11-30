@@ -578,6 +578,8 @@ function UnifiedShell() {
           chronicleBeats={chronicleBeats}
           hoverInfo={hoverInfo}
           matchesOpen={matchesOpen}
+          hasActiveMatch={activeMatch !== null}
+          onOpenVault={() => setMatchesOpen(true)}
           inspectorOpen={inspectorOpen}
           onZoomIn={() => setZoomSignal((z) => ({ dir: 1, seq: (z?.seq ?? 0) + 1 }))}
           onZoomOut={() => setZoomSignal((z) => ({ dir: -1, seq: (z?.seq ?? 0) + 1 }))}

@@ -69,6 +69,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span
+              title="Composite heuristic score (weights: Gini 40, Unvisited 0.6, Storm 2.2, Corr +10)"
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 800,
@@ -80,7 +81,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
                 color: GRADE_COLORS[report.grade],
               }}
             >
-              GRADE {report.grade}
+              HEURISTIC {report.grade}
             </span>
             <div>
               <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 14 }}>
@@ -128,7 +129,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
           </div>
 
           <div style={{ padding: 10, borderRadius: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <div style={{ color: '#64748b', fontSize: 10 }}>DEAD GEOMETRY (0 TRAFFIC)</div>
+            <div style={{ color: '#64748b', fontSize: 10 }}>UNVISITED BBOX CELLS (0 TRAFFIC)</div>
             <div style={{ fontSize: 16, fontWeight: 700, color: '#f59e0b', marginTop: 2 }}>
               {report.deadArtPct.toFixed(1)}%
             </div>
@@ -169,7 +170,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({
               style={{ marginTop: 6, width: '100%', border: '1px solid rgba(255,255,255,0.08)' }}
               onClick={onToggleExfils}
             >
-              {showExfils ? 'HIDE INFERRED EXFILS' : 'SHOW 3D EXFIL BEACONS'}
+              {showExfils ? 'HIDE INFERRED ENDPOINTS' : 'SHOW INFERRED ENDPOINTS'}
             </button>
           </div>
         </div>

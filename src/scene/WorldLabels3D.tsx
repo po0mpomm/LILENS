@@ -89,7 +89,7 @@ export const WorldLabels3D: React.FC<WorldLabels3DProps> = ({
               outlineWidth={0.08}
               outlineColor="#07090c"
             >
-              {`EXFIL ZONE (${ex.count})`}
+              {`INFERRED ENDPOINT (${ex.count})`}
             </Text>
           </group>
         );

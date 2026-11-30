@@ -115,6 +115,17 @@ export const MatchesDrawer: React.FC<MatchesDrawerProps> = ({
           ))}
         </div>
 
+        <div
+          style={{
+            fontFamily: 'var(--font-mono)',
+            fontSize: 9,
+            color: '#64748b',
+            letterSpacing: '0.04em',
+            padding: '2px 2px 0',
+          }}
+        >
+          H: HUMAN · B: BOT FILE · K: KILLS · L: LOOT · S: STORM
+        </div>
         <div style={{ flex: 1, minHeight: 240 }}>
           <VirtualList<MatchMeta>
             items={matches}

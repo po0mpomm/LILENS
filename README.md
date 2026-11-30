@@ -53,7 +53,7 @@ Transforms `1,243` raw `.nakama-0` Apache Parquet telemetry files (`89,104` rows
 * **Unified `2D ↔ 3D` Visor HUD (`src/App.tsx`, `src/hud/`):**
   * `3D` opens by default; switching **`2D ↔ 3D`** (`2` / `3` keys) smoothly cross-fades between the 3D World and the full 2D `CanvasView` (Cluster Hotspots, 2D Gaussian KDE, Zone Box, PiP minimap) underneath the **exact same persistent Visor HUD**.
 * **3D Level-Design Simulation &amp; Audit Engines (`SIGHTLINE` · `STORM SIM` · `SWARM FLOW` · `AUDIT`):**
-  * **360° BVH Sniper Sightline Lab (`src/scene/SightlineIsovist3D.tsx`):** Fires 120 BVH rays at eye height from any clicked terrain point to paint live 3D exposure polygons, `Exposure %`, `Avg/Max Shot Range`, and historical kills/deaths inside Line-of-Sight.
+  * **360° Terrain-Relief Sightline Explorer (`src/scene/SightlineIsovist3D.tsx`):** Fires 120 BVH rays over the `256×256` telemetry heightfield (`MACRO RELIEF ONLY · NO BUILDINGS`) to estimate open-ground exposure %, shot range, and historical kills/deaths inside terrain Line-of-Sight.
   * **Interactive `STORM SIM` Sandbox:** Click anywhere on the 3D arena to relocate the safe-zone cylinder &amp; tune radius (`100u–450u`) with live **Storm Lives Saved (`%` mortality reduction)**.
   * **40-Match `SWARM FLOW` Time-Lapse (`src/scene/SwarmFlow3D.tsx`):** Animates 40 matches simultaneously (`00:00 → 13:40`) as luminous human/bot streams flooding across the 3D terrain.
   * **Automated Map Health Scorecard + Client-Side `.nakama-0` Dropzone (`AUDIT`):** Computes **Grade (`A–D`)**, **Kill Choke Gini**, **Dead Geometry `0`-Traffic %**, **Human↔Bot Correlation `r`**, **3D Exfil Beacons**, and parses dropped raw `.nakama-0` Parquet files in-browser via **`hyparquet`**.

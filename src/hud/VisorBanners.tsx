@@ -39,6 +39,8 @@ interface VisorBannersProps {
   chronicleBeats: ChronicleBeat[];
   hoverInfo: TerrainHoverInfo | null;
   matchesOpen: boolean;
+  hasActiveMatch?: boolean;
+  onOpenVault?: () => void;
   inspectorOpen?: boolean;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
@@ -77,6 +79,8 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
   chronicleBeats,
   hoverInfo,
   matchesOpen,
+  hasActiveMatch = true,
+  onOpenVault,
   inspectorOpen = false,
   onZoomIn,
   onZoomOut,
@@ -210,7 +214,7 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
             whiteSpace: 'nowrap',
           }}
         >
-          <strong style={{ color: '#c084fc' }}>STORM SANDBOX</strong>
+          <strong style={{ color: '#c084fc' }}>STORM SANDBOX · CIRCULAR MODEL</strong>
           <span>
             SAVES{' '}
             <strong style={{ color: '#34d399' }}>
@@ -262,7 +266,7 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
           >
             360° TERRAIN SIGHTLINE
           </strong>
-          <span style={{ color: '#64748b', fontSize: 10 }}>RELIEF ONLY</span>
+          <span style={{ color: '#94a3b8', fontSize: 10 }}>MACRO RELIEF ONLY · NO BUILDINGS</span>
           <span>
             EXPOSURE <strong style={{ color: '#d1ff00' }}>{sightlineStats.exposurePct.toFixed(0)}%</strong>
           </span>
@@ -470,6 +474,35 @@ export const VisorBanners: React.FC<VisorBannersProps> = ({
               {beat.tag} · {beat.label}
             </button>
           ))}
+        </div>
+      )}
+
+      {mode === 'match' && !hasActiveMatch && !matchesOpen && (
+        <div
+          className="visor-glass visor-interactive"
+          style={{
+            position: 'fixed',
+            top: 66,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            padding: '8px 14px',
+            borderRadius: 4,
+            borderColor: 'rgba(209, 255, 0, 0.45)',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 11,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            zIndex: 28,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          <span style={{ color: '#e2e8f0' }}>NO MATCH SELECTED FOR REPLAY</span>
+          {onOpenVault && (
+            <button type="button" className="visor-btn active" onClick={onOpenVault}>
+              OPEN VAULT (V) →
+            </button>
+          )}
         </div>
       )}
 
